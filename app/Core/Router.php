@@ -12,7 +12,17 @@ class Router
     // redirecionar. Nunca colide com uma Location de verdade.
     const HALT = "\0__ROUTER_HALT__\0";
 
+    /** Ordem estavel do cabecalho Allow. */
+    private const METHOD_ORDER = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+
+    /** Metodos que um <form method="post"> pode pedir com o campo _method. */
+    private const FORM_OVERRIDABLE = ['PUT', 'PATCH', 'DELETE'];
+
     private $routes = [];
+
+    /** Prefixo e middlewares dos group() abertos (o mais externo primeiro). */
+    private string $groupPrefix = '';
+    private array $groupMiddleware = [];
 
     public function get(string $path, array $handler, array $middleware = []): void
     {
@@ -24,9 +34,78 @@ class Router
         $this->add('POST', $path, $handler, $middleware);
     }
 
+    public function put(string $path, array $handler, array $middleware = []): void
+    {
+        $this->add('PUT', $path, $handler, $middleware);
+    }
+
+    public function patch(string $path, array $handler, array $middleware = []): void
+    {
+        $this->add('PATCH', $path, $handler, $middleware);
+    }
+
+    public function delete(string $path, array $handler, array $middleware = []): void
+    {
+        $this->add('DELETE', $path, $handler, $middleware);
+    }
+
+    public function options(string $path, array $handler, array $middleware = []): void
+    {
+        $this->add('OPTIONS', $path, $handler, $middleware);
+    }
+
+    /** Mesma acao para varios metodos: match(['PUT', 'PATCH'], '/users/{userUuid}', ...). */
+    public function match(array $methods, string $path, array $handler, array $middleware = []): void
+    {
+        foreach ($methods as $method) {
+            $this->add(strtoupper((string) $method), $path, $handler, $middleware);
+        }
+    }
+
+    /** GET, POST, PUT, PATCH e DELETE. */
+    public function any(string $path, array $handler, array $middleware = []): void
+    {
+        $this->match(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], $path, $handler, $middleware);
+    }
+
+    /**
+     * Rotas com prefixo e middlewares em comum (aninhavel). Os middlewares do grupo rodam
+     * antes dos da rota. Versionar a API e abrir outro grupo:
+     *
+     *     $router->group('/api/v1', function (Router $api): void { $api->get('/status', ...); });
+     */
+    public function group(string $prefix, callable $routes, array $middleware = []): void
+    {
+        $previousPrefix = $this->groupPrefix;
+        $previousMiddleware = $this->groupMiddleware;
+        $this->groupPrefix = rtrim($previousPrefix . '/' . trim($prefix, '/'), '/');
+        $this->groupMiddleware = array_merge($previousMiddleware, $middleware);
+
+        try {
+            $routes($this);
+        } finally {
+            $this->groupPrefix = $previousPrefix;
+            $this->groupMiddleware = $previousMiddleware;
+        }
+    }
+
+    /** POST com _method=PUT|PATCH|DELETE (formulario HTML) vira esse metodo; nada mais muda o metodo. */
+    public static function effectiveMethod(string $method, array $post): string
+    {
+        $method = strtoupper($method);
+        $override = $post['_method'] ?? null;
+
+        if ($method === 'POST' && is_string($override) && in_array(strtoupper($override), self::FORM_OVERRIDABLE, true)) {
+            return strtoupper($override);
+        }
+
+        return $method;
+    }
+
     private function add(string $method, string $path, array $handler, array $middleware): void
     {
-        $path = $this->normalizePath($path);
+        $path = $this->normalizePath($this->groupPrefix . '/' . ltrim($path, '/'));
+        $middleware = array_merge($this->groupMiddleware, $middleware);
 
         $this->routes[$method][] = [
             'path' => $path,
@@ -38,10 +117,22 @@ class Router
 
     public function dispatch(string $method, string $uri): void
     {
-        $result = $this->resolve($method, $uri);
+        $result = $this->resolve(self::effectiveMethod($method, $_POST), $uri);
 
         if ($result['action'] === 'not_found') {
             ErrorPage::notFound();
+            return;
+        }
+
+        if ($result['action'] === 'method_not_allowed') {
+            header('Allow: ' . implode(', ', $result['allowed']));
+            ErrorPage::methodNotAllowed();
+            return;
+        }
+
+        if ($result['action'] === 'options') {
+            http_response_code(204);
+            header('Allow: ' . implode(', ', $result['allowed']));
             return;
         }
 
@@ -74,11 +165,17 @@ class Router
     {
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
         $path = $this->normalizePath($path);
-        $method = $method === 'HEAD' ? 'GET' : $method;
-        $matchedRoute = $this->match($method, $path);
+        $method = strtoupper($method);
+        $matchedRoute = $this->findRoute($method === 'HEAD' ? 'GET' : $method, $path);
 
         if ($matchedRoute === null) {
-            return $this->result('not_found');
+            $allowed = $this->allowedMethods($path);
+
+            if ($allowed === []) {
+                return $this->result('not_found');
+            }
+
+            return $this->result($method === 'OPTIONS' ? 'options' : 'method_not_allowed') + ['allowed' => $allowed];
         }
 
         foreach ($matchedRoute['middleware'] as $middlewareEntry) {
@@ -121,7 +218,34 @@ class Router
         return '#^' . $pattern . '$#';
     }
 
-    private function match(string $method, string $path): ?array
+    /** Metodos registrados para o caminho (+ HEAD se houver GET, + OPTIONS), na ordem de METHOD_ORDER. */
+    private function allowedMethods(string $path): array
+    {
+        $found = [];
+
+        foreach ($this->routes as $method => $routes) {
+            foreach ($routes as $route) {
+                if (preg_match($route['pattern'], $path)) {
+                    $found[$method] = true;
+                    break;
+                }
+            }
+        }
+
+        if ($found === []) {
+            return [];
+        }
+
+        if (isset($found['GET'])) {
+            $found['HEAD'] = true;
+        }
+
+        $found['OPTIONS'] = true;
+
+        return array_values(array_filter(self::METHOD_ORDER, static fn (string $method): bool => isset($found[$method])));
+    }
+
+    private function findRoute(string $method, string $path): ?array
     {
         foreach ($this->routes[$method] ?? [] as $route) {
             if (!preg_match($route['pattern'], $path, $matches)) {

@@ -16,6 +16,11 @@ class ErrorPage
         self::render(403, 'Acesso negado');
     }
 
+    public static function methodNotAllowed(): void
+    {
+        self::render(405, 'Metodo nao permitido');
+    }
+
     public static function serverError(): void
     {
         self::render(500, 'Erro interno');
@@ -24,7 +29,7 @@ class ErrorPage
     public static function render(int $statusCode, string $title): void
     {
         if (self::wantsJson($_SERVER, headers_list())) {
-            $codes = [404 => 'not_found', 403 => 'forbidden', 500 => 'server_error'];
+            $codes = [404 => 'not_found', 403 => 'forbidden', 405 => 'method_not_allowed', 500 => 'server_error'];
             self::json($statusCode, $codes[$statusCode] ?? 'server_error');
             return;
         }
