@@ -85,3 +85,19 @@ it('no CLI uma excecao vai para o stderr com codigo de saida 1, sem HTML', funct
     assertContains('RuntimeException: banco fora do ar', $stderr);
     assertFalse(stripos($stdout, '<html') !== false || stripos($stdout, '<!doctype') !== false, 'sem pagina HTML no stdout');
 });
+
+it('com APP_DEBUG, erro numa rota /api sai em JSON no formato unico, nao HTML', function (): void {
+    $_SERVER['REQUEST_URI'] = '/api/v1/users';
+
+    try {
+        $method = new ReflectionMethod(ErrorHandler::class, 'printDetail');
+        ob_start();
+        $method->invoke(null, 'PDOException: falhou');
+        $body = json_decode((string) ob_get_clean(), true);
+    } finally {
+        unset($_SERVER['REQUEST_URI']);
+    }
+
+    assertSame('server_error', $body['error']['code']);
+    assertSame('PDOException: falhou', $body['error']['message']);
+});

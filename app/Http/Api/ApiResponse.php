@@ -28,6 +28,7 @@ final class ApiResponse
         'validation_failed' => 'Os dados informados são inválidos.',
         'too_many_requests' => 'Muitas requisições. Tente novamente mais tarde.',
         'server_error' => 'Erro interno.',
+        'session_expired' => 'A sessão expirou. Faça login novamente.',
     ];
 
     private const STATUS_BY_CODE = ['not_found' => 404, 'forbidden' => 403, 'unauthenticated' => 401];

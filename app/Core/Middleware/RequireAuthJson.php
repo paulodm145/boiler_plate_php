@@ -25,7 +25,7 @@ class RequireAuthJson implements MiddlewareInterface
             header('Content-Type: application/json; charset=utf-8');
         }
 
-        echo json_encode(['error' => 'session_expired']);
+        echo json_encode(\App\Http\Api\ApiResponse::errorBody('session_expired'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return Router::HALT;
     }

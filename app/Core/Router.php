@@ -3,6 +3,7 @@
 namespace App\Core;
 
 use App\Http\Api\ApiException;
+use App\Http\Api\ApiRequest;
 use App\Http\Api\ApiResponse;
 use App\Http\ValidationResponder;
 use App\Validation\ValidationException;
@@ -91,13 +92,16 @@ class Router
         }
     }
 
-    /** POST com _method=PUT|PATCH|DELETE (formulario HTML) vira esse metodo; nada mais muda o metodo. */
-    public static function effectiveMethod(string $method, array $post): string
+    /**
+     * POST com _method=PUT|PATCH|DELETE (formulario HTML) vira esse metodo; nada mais muda o
+     * metodo. Na API (/api/*) nunca: ela usa o verbo real.
+     */
+    public static function effectiveMethod(string $method, array $post, string $path = ''): string
     {
         $method = strtoupper($method);
         $override = $post['_method'] ?? null;
 
-        if ($method === 'POST' && is_string($override) && in_array(strtoupper($override), self::FORM_OVERRIDABLE, true)) {
+        if ($method === 'POST' && !ApiRequest::isApiPath($path) && is_string($override) && in_array(strtoupper($override), self::FORM_OVERRIDABLE, true)) {
             return strtoupper($override);
         }
 
@@ -119,8 +123,21 @@ class Router
 
     public function dispatch(string $method, string $uri): void
     {
-        $result = $this->resolve(self::effectiveMethod($method, $_POST), $uri);
+        $path = parse_url($uri, PHP_URL_PATH) ?: '/';
 
+        try {
+            $this->respond($this->resolve(self::effectiveMethod($method, $_POST, $path), $uri));
+        } catch (ValidationException $exception) {
+            // FormRequest::validate() ou ValidationException::withMessages(), no controller ou middleware.
+            ValidationResponder::respond($exception);
+        } catch (ApiException $exception) {
+            // ApiRequest::json() (400/415), um endpoint ou um middleware (ex.: autenticacao) que lanca o proprio erro.
+            ApiResponse::error($exception->code(), $exception->status(), $exception->getMessage(), $exception->fields(), $exception->headers());
+        }
+    }
+
+    private function respond(array $result): void
+    {
         if ($result['action'] === 'not_found') {
             ErrorPage::notFound();
             return;
@@ -148,17 +165,8 @@ class Router
         }
 
         [$controllerClass, $action] = $result['handler'];
-
-        try {
-            $controller = new $controllerClass();
-            $controller->$action(...$result['params']);
-        } catch (ValidationException $exception) {
-            // FormRequest::validate() ou ValidationException::withMessages() no controller.
-            ValidationResponder::respond($exception);
-        } catch (ApiException $exception) {
-            // ApiRequest::json() (400/415) ou um endpoint que lanca o proprio erro.
-            ApiResponse::error($exception->code(), $exception->status(), $exception->getMessage(), $exception->fields(), $exception->headers());
-        }
+        $controller = new $controllerClass();
+        $controller->$action(...$result['params']);
     }
 
     /**

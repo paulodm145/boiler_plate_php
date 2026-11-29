@@ -110,3 +110,28 @@ it('_method so vale num POST e so para PUT, PATCH e DELETE', function (): void {
     assertSame('POST', Router::effectiveMethod('POST', ['_method' => ['x']]));
     assertSame('POST', Router::effectiveMethod('POST', []));
 });
+
+class TestThrowingApiMiddleware implements MiddlewareInterface
+{
+    public function handle(array $routeParams): ?string
+    {
+        throw new \App\Http\Api\ApiException('unauthenticated', 401);
+    }
+}
+
+it('ApiException lancada por middleware vira a resposta de erro, nao 500', function (): void {
+    $router = new Router();
+    $router->get('/api/v1/x', [TestDummyController::class, 'show'], [TestThrowingApiMiddleware::class]);
+
+    ob_start();
+    $router->dispatch('GET', '/api/v1/x');
+    $body = json_decode((string) ob_get_clean(), true);
+
+    assertSame(401, http_response_code());
+    assertSame('unauthenticated', $body['error']['code']);
+});
+
+it('_method nao vale na API (ela usa o verbo real)', function (): void {
+    assertSame('POST', Router::effectiveMethod('POST', ['_method' => 'DELETE'], '/api/v1/users/x'));
+    assertSame('DELETE', Router::effectiveMethod('POST', ['_method' => 'DELETE'], '/admin/users/x'));
+});

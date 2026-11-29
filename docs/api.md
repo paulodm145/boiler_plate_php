@@ -56,7 +56,7 @@ O `Router` também cuida sozinho de três coisas:
 
 ### Controllers
 
-Os controllers ficam em `app/Controllers/Api/V1/<Recurso>Controller.php` (namespace `App\Controllers\Api\V1`). Seguem as mesmas camadas da web: o `FormRequest` valida, o Service decide e o `ApiResponse` responde. Os nomes de ação convencionais são `index`, `show`, `store`, `update` e `destroy`. O exemplo de referência é `App\Controllers\Api\V1\UserController`.
+Os controllers ficam em `app/Controllers/Api/V1/<Recurso>Controller.php` (namespace `App\Controllers\Api\V1`). `PUT` substitui o recurso, então manda todos os campos obrigatórios. `PATCH` altera só o que veio: o exemplo completa o corpo com o registro atual antes de validar. No exemplo de usuários, trocar a senha pede `password` + `password_confirmation`. Seguem as mesmas camadas da web: o `FormRequest` valida, o Service decide e o `ApiResponse` responde. Os nomes de ação convencionais são `index`, `show`, `store`, `update` e `destroy`. O exemplo de referência é `App\Controllers\Api\V1\UserController`.
 
 ```php
 public function store(): void
@@ -91,7 +91,7 @@ public function store(): void
 | sem conteúdo | nenhum corpo (204) |
 | erro | `{"error": {"code": "not_found", "message": "Recurso não encontrado.", "fields": {...}}, "request_id": "a1b2c3d4"}` (`fields` só na validação) |
 
-O formato de erro é **o mesmo em todo o app**: o `ErrorPage` em JSON, a validação (422), o `JsonResponse` e a API. O `request_id` é o mesmo da linha do log (`storage/logs/app-AAAA-MM-DD.log`).
+O formato de erro é **o mesmo em todo o app**: o `ErrorPage` em JSON, a validação (422), o `JsonResponse`, a API e também o detalhe de erro com `APP_DEBUG=true`, que numa rota `/api` sai como `server_error` com a mensagem da exceção. A única exceção é o assistente `/install`, que tem respostas próprias lidas pelo JavaScript dele. O `request_id` é o mesmo da linha do log (`storage/logs/app-AAAA-MM-DD.log`).
 
 Helpers (`App\Http\Api\ApiResponse`):
 
@@ -104,7 +104,7 @@ Helpers (`App\Http\Api\ApiResponse`):
 | `error($code, $status, $message = '', $fields = [], $headers = [])` | o informado |
 | `fromResult(ServiceResult $r, $statusByCode = [], $okStatus = 200)` | do mapa → `not_found` 404 / `forbidden` 403 / `unauthenticated` 401 → 422 |
 
-Fora do controller, para interromper com um erro: `throw new ApiException('code', 409, 'Mensagem.')`, que o `Router` transforma na resposta.
+Em qualquer ponto (controller, Service chamado por ele ou **middleware**, como a autenticação), para interromper com um erro: `throw new ApiException('code', 409, 'Mensagem.')`, que o `Router` transforma na resposta.
 
 ## Status codes
 

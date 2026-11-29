@@ -166,3 +166,20 @@ it('update responde 200 e destroy 204 sem corpo', function (): void {
     assertSame(null, $body);
     assertSame(null, $service->find($ana['uuid']));
 });
+
+it('PATCH altera so os campos enviados', function (): void {
+    [$controller, $service] = apiUsers();
+    $ana = $service->create(['name' => 'Ana', 'email' => 'ana@exemplo.com', 'password' => 'segredo123'])->data();
+    TestApiUserController::$body = ['name' => 'Ana Paula'];
+    $_SERVER['REQUEST_METHOD'] = 'PATCH';
+
+    try {
+        [$status, $body] = apiCall(fn () => $controller->update($ana['uuid']));
+    } finally {
+        unset($_SERVER['REQUEST_METHOD']);
+    }
+
+    assertSame(200, $status);
+    assertSame('Ana Paula', $body['data']['name']);
+    assertSame('ana@exemplo.com', $body['data']['email']);
+});

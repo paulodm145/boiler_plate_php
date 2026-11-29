@@ -65,10 +65,28 @@ class UserController
         ApiResponse::created($result->data(), '/api/v1/users/' . $result->data()['uuid']);
     }
 
-    /** PUT e PATCH /api/v1/users/{userUuid} (senha ausente ou vazia mantem a atual). */
+    /**
+     * PUT substitui (manda name e email); PATCH altera so o que veio, completado com o
+     * registro atual antes de validar. Senha ausente ou vazia mantem a atual; trocar a
+     * senha pede password + password_confirmation.
+     */
     public function update(string $userUuid): void
     {
-        $result = $this->users->update($userUuid, $this->updateRequest($userUuid)->validated($this->input()));
+        $input = $this->input();
+
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'PATCH') {
+            $current = $this->users->find($userUuid);
+
+            if ($current === null) {
+                ApiResponse::error('not_found', 404);
+
+                return;
+            }
+
+            $input += ['name' => $current['name'], 'email' => $current['email']];
+        }
+
+        $result = $this->users->update($userUuid, $this->updateRequest($userUuid)->validated($input));
 
         ApiResponse::fromResult($result, self::STATUS_BY_CODE);
     }
