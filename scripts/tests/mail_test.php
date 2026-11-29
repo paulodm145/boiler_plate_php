@@ -139,3 +139,15 @@ it('LogTransport fora do debug mascara tokens do corpo; em debug mostra o link',
     assertContains($token, (string) file_get_contents($dir . '/app-' . gmdate('Y-m-d') . '.log'));
     Logger::reset();
 });
+
+it('LogTransport registra mesmo com o log de producao no nivel warning', function (): void {
+    // O instalador grava APP_DEBUG=false sem LOG_LEVEL: o minimo vira warning.
+    $dir = tempDir();
+    Logger::reset();
+    Logger::configure($dir, 'production', 'warning');
+
+    (new LogTransport(false))->send(new Message(['ana@exemplo.com'], 'Reset', '<p>x</p>', 'corpo'));
+
+    assertContains('E-mail (log): Reset', (string) @file_get_contents($dir . '/app-' . gmdate('Y-m-d') . '.log'));
+    Logger::reset();
+});

@@ -139,18 +139,32 @@ final class XlsxExport extends Export
         $type = $this->types[$index] ?? 'text';
         $ref = self::columnLetter($index) . $rowNumber;
 
+        $empty = $value === null || $value === '';
+
         if ($type === 'date') {
-            $serial = self::excelDate($value === null ? null : (string) $value);
+            $serial = $empty ? null : self::excelDate((string) $value);
+
+            if (!$empty && $serial === null) {
+                throw new InvalidArgumentException(sprintf('XlsxExport: "%s" nao e uma data Y-m-d (linha %d)', self::cellText($value), $rowNumber - 1));
+            }
 
             return $serial === null ? '' : '<c r="' . $ref . '" s="' . self::STYLES['date'] . '"><v>' . $serial . '</v></c>';
         }
 
         if ($type !== 'text') {
-            if ($value === null || $value === '' || is_bool($value) || !is_numeric($value)) {
+            if ($empty) {
                 return '';
             }
 
-            return '<c r="' . $ref . '" s="' . self::STYLES[$type] . '"><v>' . (0 + $value) . '</v></c>';
+            // Valor que a coluna nao entende ("1.234,56", texto) e erro de quem montou as linhas,
+            // nunca uma celula vazia silenciosa numa planilha financeira.
+            $number = is_bool($value) || !is_numeric($value) ? null : 0 + $value;
+
+            if ($number === null || (is_float($number) && !is_finite($number))) {
+                throw new InvalidArgumentException(sprintf('XlsxExport: "%s" nao e um numero (linha %d); passe 1234.56, nao 1.234,56', self::cellText($value), $rowNumber - 1));
+            }
+
+            return '<c r="' . $ref . '" s="' . self::STYLES[$type] . '"><v>' . $number . '</v></c>';
         }
 
         $text = self::clean(self::protectFormula($value, self::cellText($value)));

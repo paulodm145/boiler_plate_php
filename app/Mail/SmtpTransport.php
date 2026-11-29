@@ -52,6 +52,8 @@ final class SmtpTransport implements Transport
         $config = $this->config;
 
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
+        // O padrao do PHPMailer e 300 s: um servidor que descarta pacotes prenderia a requisicao.
+        $mail->Timeout = 10;
         $mail->isSMTP();
         $mail->Host = (string) $config['smtp_host'];
         $mail->Port = (int) $config['smtp_port'];

@@ -59,6 +59,7 @@ it('configure() seta CharSet UTF-8, os dados de SMTP, HTML com texto alternativo
     assertSame('text/html', $mail->ContentType);
     assertSame('Olá', $mail->AltBody);
     assertSame(1, count($mail->getAttachments()));
+    assertSame(10, $mail->Timeout, 'servidor SMTP que nao responde nao pode prender a requisicao por minutos');
 });
 
 it('variaveis SMTP_* do .env tem prioridade sobre a tela de configuracoes', function (): void {

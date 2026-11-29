@@ -85,6 +85,7 @@ As colunas ganham largura proporcional ao conteúdo, e o texto que não cabe ter
 
 - Os tipos de coluna são `text` (padrão), `integer`, `decimal` (até 3 casas), `money` (2 casas com milhar; passe **reais**, não centavos: `$cents / 100`), `percent` e `date` (`Y-m-d` ou `Y-m-d H:i:s`).
 - Números e datas vão como valores, então o Excel soma, filtra e ordena.
+- Em coluna numérica ou de data, um valor que ela não entende (`"1.234,56"`, `"27/11/2026"`, texto) lança `InvalidArgumentException`, em vez de virar célula vazia. Passe `1234.56` e `2026-11-27`. Vazio (`null`/`''`) continua vazio.
 - O cabeçalho fica congelado e com autofiltro. A aba tem no máximo 31 caracteres.
 - Precisa da extensão `zip` do PHP, que o `/install` confere.
 

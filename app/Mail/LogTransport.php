@@ -25,7 +25,9 @@ final class LogTransport implements Transport
     {
         $body = $this->revealSecrets ? $message->text : (string) preg_replace('/[A-Za-z0-9_-]{40,}/', ':token', $message->text);
 
-        Logger::info('E-mail (log): ' . $message->subject, [
+        // warning, nao info: o log de producao (APP_DEBUG=false) so guarda a partir de warning,
+        // e um e-mail que nao foi enviado precisa deixar rastro.
+        Logger::warning('E-mail (log): ' . $message->subject, [
             'to' => array_column($message->to, 'address'),
             'cc' => array_column($message->cc, 'address'),
             'attachments' => array_column($message->attachments, 'name'),

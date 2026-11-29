@@ -71,3 +71,15 @@ it('httpHeaders do xlsx tem o tipo da planilha e a extensao', function (): void 
     assertContains('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', implode("\n", $headers));
     assertContains("filename*=UTF-8''Relat%C3%B3rio%20de%20vendas.xlsx", implode("\n", $headers));
 });
+
+it('valor que a coluna numerica ou de data nao entende lanca excecao, em vez de virar celula vazia', function (): void {
+    assertThrows(fn () => (new XlsxExport(['Valor'], [['1.234,56']]))->types([0 => 'money'])->toString());
+    assertThrows(fn () => (new XlsxExport(['Dia'], [['27/11/2026']]))->types([0 => 'date'])->toString());
+    assertThrows(fn () => (new XlsxExport(['Qtd'], [['1e400']]))->types([0 => 'integer'])->toString());
+});
+
+it('celula numerica ou de data vazia continua vazia', function (): void {
+    $sheet = xlsxParts((new XlsxExport(['Valor', 'Dia'], [[null, '']]))->types([0 => 'money', 1 => 'date']))['xl/worksheets/sheet1.xml'];
+
+    assertContains('<row r="2"></row>', $sheet);
+});
