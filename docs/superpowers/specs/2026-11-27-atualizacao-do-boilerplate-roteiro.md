@@ -58,9 +58,10 @@ Cada fase segue o mesmo caminho: design, plano, branch própria, TDD, suíte ver
 - [x] **Exportação:** base `Export` (Template Method), `CsvExport` (BOM, `;` e proteção contra fórmula), `PdfExport` (FPDF vendorizado em `lib/fpdf`) e `XlsxExport` (o `XlsxWriter` do lorencine adaptado à base). Guia em `docs/exportacao.md`.
 
 ### Fase 5 — API
-- [ ] Rotas `/api/v1/...` sem sessão, com um ponto de encaixe para a autenticação (middleware), sem implementá-la.
-- [ ] `ApiRequest`, `ApiResponse` (formato padrão e erros com código), `FormRequest` respondendo 422 e a mesma classe de paginação da fase 3.
-- [ ] Endpoint de exemplo, `docs/api/doc-api.md` + `openapi.yaml`, e um teste que compara a documentação com as rotas.
+- [x] Rotas `/api/v1/...` sem sessão, com um ponto de encaixe para a autenticação (middleware), sem implementá-la.
+- [x] `ApiRequest`, `ApiResponse` (formato padrão e erros com código), `FormRequest` respondendo 422 e a mesma classe de paginação da fase 3.
+- [x] `Router` com todos os métodos HTTP, `group()` (prefixo `/api` e versão opcional), 405 com `Allow`, `OPTIONS` automático e `_method` para formulários.
+- [x] Endpoint de exemplo (`/api/v1/status` e o CRUD `/api/v1/users`) e `docs/api.md`. OpenAPI fica para quando houver endpoints reais e autenticação.
 - [ ] **Autenticação da API (JWT) fica fora desta fase:** o dono vai desenvolvê-la numa tarefa separada, com instruções próprias.
 
 ### Fase 6 — Componentes JavaScript (sem dependências)

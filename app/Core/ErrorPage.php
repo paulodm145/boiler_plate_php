@@ -16,6 +16,11 @@ class ErrorPage
         self::render(403, 'Acesso negado');
     }
 
+    public static function methodNotAllowed(): void
+    {
+        self::render(405, 'Metodo nao permitido');
+    }
+
     public static function serverError(): void
     {
         self::render(500, 'Erro interno');
@@ -24,7 +29,7 @@ class ErrorPage
     public static function render(int $statusCode, string $title): void
     {
         if (self::wantsJson($_SERVER, headers_list())) {
-            $codes = [404 => 'not_found', 403 => 'forbidden', 500 => 'server_error'];
+            $codes = [404 => 'not_found', 403 => 'forbidden', 405 => 'method_not_allowed', 500 => 'server_error'];
             self::json($statusCode, $codes[$statusCode] ?? 'server_error');
             return;
         }
@@ -46,6 +51,11 @@ class ErrorPage
     /** Pura: decide so pelos argumentos, para ser testavel sem superglobais. */
     public static function wantsJson(array $server, array $sentHeaders): bool
     {
+        // A API sempre responde JSON, mesmo sem Accept.
+        if (\App\Http\Api\ApiRequest::isApiPath((string) (parse_url((string) ($server['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'))) {
+            return true;
+        }
+
         foreach ($sentHeaders as $header) {
             if (stripos(ltrim((string) $header), 'Content-Type: application/json') === 0) {
                 return true;
@@ -76,7 +86,7 @@ class ErrorPage
             header('Content-Type: application/json; charset=utf-8');
         }
 
-        echo json_encode(['error' => $error, 'request_id' => Logger::requestId()]);
+        echo json_encode(\App\Http\Api\ApiResponse::errorBody($error), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     private static function settings(): array

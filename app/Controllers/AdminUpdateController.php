@@ -36,7 +36,7 @@ class AdminUpdateController
         // caso a rota seja registrada sem o middleware.
         if (!Auth::check()) {
             http_response_code(401);
-            echo json_encode(['error' => 'session_expired']);
+            echo json_encode(\App\Http\Api\ApiResponse::errorBody('session_expired'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             return;
         }

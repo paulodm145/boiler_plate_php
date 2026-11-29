@@ -11,6 +11,7 @@ use App\Core\InstallState;
 use App\Core\InstallRoutes;
 use App\Core\Logger;
 use App\Core\Router;
+use App\Http\Api\ApiRequest;
 use App\Http\SecurityHeaders;
 
 $rootPath = dirname(__DIR__);
@@ -30,9 +31,16 @@ Env::load($rootPath . '/.env');
 Logger::configureFromEnv($rootPath);
 ErrorHandler::showErrorsOnScreen(Env::get('APP_DEBUG', 'false') === 'true');
 
-// Precisa iniciar a sessao aqui, bem cedo — antes de qualquer output.
-Auth::start();
-flash_validation_state();
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+// A API nao usa sessao nem cookie (nada de CSRF por tabela): o estado vem so do token,
+// quando a autenticacao existir. Para o resto, a sessao precisa iniciar cedo, antes de
+// qualquer output.
+if (!ApiRequest::isApiPath($requestPath)) {
+    Auth::start();
+    flash_validation_state();
+}
+
 SecurityHeaders::send();
 
 if (!(new InstallState($rootPath))->isInstalled()) {
@@ -40,8 +48,6 @@ if (!(new InstallState($rootPath))->isInstalled()) {
 
     return;
 }
-
-$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 if ($requestPath === '/install' || strpos($requestPath, '/install/') === 0) {
     ErrorPage::forbidden();

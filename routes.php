@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Controllers\AdminAuthController;
+use App\Controllers\Api\V1\StatusController as ApiStatusController;
+use App\Controllers\Api\V1\UserController as ApiUserController;
 use App\Controllers\AdminDashboardController;
 use App\Controllers\AdminPasswordResetController;
 use App\Controllers\AdminSettingController;
@@ -10,6 +12,7 @@ use App\Controllers\AdminUpdateController;
 use App\Controllers\AdminUserController;
 use App\Controllers\ErrorController;
 use App\Controllers\HomeController;
+use App\Core\Middleware\Api\Authenticate as ApiAuthenticate;
 use App\Core\Middleware\RequireAuth;
 use App\Core\Middleware\RequireAuthJson;
 use App\Core\Middleware\VerifyCsrfToken;
@@ -42,4 +45,23 @@ return function (Router $router): void {
     // redirect HTML do RequireAuth, e vem antes do CSRF porque sessao expirada
     // tambem nao tem token.
     $router->post('/admin/atualizar/run', [AdminUpdateController::class, 'run'], [RequireAuthJson::class, VerifyCsrfToken::class]);
+
+    // ---------------------------------------------------------------------
+    // API REST (docs/api.md). Tudo sob /api: sem sessao, sem cookie, sem CSRF,
+    // sempre JSON. A versao vai no caminho e e opcional: uma v2 e outro group()
+    // ao lado deste, sem mexer na v1. Controllers em App\Controllers\Api\V1.
+    // Rotas que exigem login ficam no grupo do ApiAuthenticate, que hoje nega
+    // tudo com 401 (o JWT entra nele, numa leva propria).
+    // ---------------------------------------------------------------------
+    $router->group('/api/v1', function (Router $api): void {
+        $api->get('/status', [ApiStatusController::class, 'show']);
+
+        $api->group('', function (Router $auth): void {
+            $auth->get('/users', [ApiUserController::class, 'index']);
+            $auth->post('/users', [ApiUserController::class, 'store']);
+            $auth->get('/users/{userUuid}', [ApiUserController::class, 'show']);
+            $auth->match(['PUT', 'PATCH'], '/users/{userUuid}', [ApiUserController::class, 'update']);
+            $auth->delete('/users/{userUuid}', [ApiUserController::class, 'destroy']);
+        }, [ApiAuthenticate::class]);
+    });
 };

@@ -117,11 +117,12 @@ it('redirectTarget ignora Referer de outro host ou ausente', function (): void {
     assertSame('/admin', ValidationResponder::redirectTarget('//evil.test/x', 'localhost:8002', '/admin'));
 });
 
-it('jsonBody tem message e errors por campo', function (): void {
+it('jsonBody usa o formato unico de erro com fields', function (): void {
     $body = ValidationResponder::jsonBody(new ErrorBag(['email' => ['Informe um e-mail válido em email.']]));
 
-    assertSame('Os dados informados são inválidos.', $body['message']);
-    assertSame(['email' => ['Informe um e-mail válido em email.']], $body['errors']);
+    assertSame('validation_failed', $body['error']['code']);
+    assertSame('Os dados informados são inválidos.', $body['error']['message']);
+    assertSame(['email' => ['Informe um e-mail válido em email.']], $body['error']['fields']);
 });
 
 it('primeira visita: old devolve o padrao e errors vazio', function (): void {

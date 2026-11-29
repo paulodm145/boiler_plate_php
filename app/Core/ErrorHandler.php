@@ -135,8 +135,15 @@ class ErrorHandler
         file_put_contents('php://stderr', $text . PHP_EOL);
     }
 
+    /** Detalhe do erro na tela (so com APP_DEBUG): JSON no formato unico para API/fetch, <pre> para pagina. */
     private static function printDetail(string $text): void
     {
+        if (ErrorPage::wantsJson($_SERVER, headers_list())) {
+            \App\Http\Api\ApiResponse::send(\App\Http\Api\ApiResponse::errorBody('server_error', $text), 500);
+
+            return;
+        }
+
         echo '<pre style="white-space:pre-wrap;padding:2rem;font-family:monospace;font-size:.85rem">';
         echo htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
         echo '</pre>';
