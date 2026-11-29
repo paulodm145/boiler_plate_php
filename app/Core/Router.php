@@ -2,6 +2,8 @@
 
 namespace App\Core;
 
+use App\Http\Api\ApiException;
+use App\Http\Api\ApiResponse;
 use App\Http\ValidationResponder;
 use App\Validation\ValidationException;
 
@@ -153,6 +155,9 @@ class Router
         } catch (ValidationException $exception) {
             // FormRequest::validate() ou ValidationException::withMessages() no controller.
             ValidationResponder::respond($exception);
+        } catch (ApiException $exception) {
+            // ApiRequest::json() (400/415) ou um endpoint que lanca o proprio erro.
+            ApiResponse::error($exception->code(), $exception->status(), $exception->getMessage(), $exception->fields(), $exception->headers());
         }
     }
 

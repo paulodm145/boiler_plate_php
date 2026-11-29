@@ -27,10 +27,10 @@ final class JsonResponse
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    /** {"error": "email_taken", "message": "..."} */
+    /** Formato unico de erro do app (ver App\Http\Api\ApiResponse::errorBody). */
     public static function error(string $code, int $status, string $message = ''): void
     {
-        self::send(['error' => $code, 'message' => $message], $status);
+        self::send(\App\Http\Api\ApiResponse::errorBody($code, $message), $status);
     }
 
     /** Sucesso: 200 com os dados do Service; falha: error() com o status de statusFor(). */

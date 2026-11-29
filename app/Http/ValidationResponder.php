@@ -59,9 +59,9 @@ final class ValidationResponder
         return isset($parts['query']) ? $path . '?' . $parts['query'] : $path;
     }
 
-    /** {"message": "...", "errors": {"campo": ["..."]}} */
+    /** Formato unico de erro: {"error": {"code": "validation_failed", "message", "fields": {...}}, "request_id"}. */
     public static function jsonBody(ErrorBag $errors): array
     {
-        return ['message' => 'Os dados informados são inválidos.', 'errors' => $errors->all()];
+        return \App\Http\Api\ApiResponse::errorBody('validation_failed', '', $errors->all());
     }
 }
