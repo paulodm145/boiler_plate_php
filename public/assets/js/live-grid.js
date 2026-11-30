@@ -113,6 +113,10 @@
                 }
                 // HTML gerado pelo proprio servidor, com os valores ja escapados.
                 results.replaceChildren(document.createRange().createContextualFragment(html));
+                // Os componentes (mascaras, calendario, confirmacoes) ligam-se no HTML novo.
+                if (window.App && window.App.init) {
+                    window.App.init(results);
+                }
                 window.history.replaceState(null, '', url);
                 var count = results.textContent.match(/([\d.]+) registro\(s\)/);
                 live.textContent = count ? count[1] + ' registro(s) encontrado(s)' : 'Lista atualizada';

@@ -1,1 +1,131 @@
-/* Componentes JS do boilerplate (docs/componentes-js.md). */
+/*
+ * Componentes JS do boilerplate (docs/componentes-js.md): calendario, toasts e
+ * dialogos. Usa as variaveis do Bootstrap 5.3 (--bs-*), entao segue o tema.
+ */
+
+/* ---- Calendario (data-datepicker) ---- */
+.app-datepicker {
+    position: relative;
+    display: block;
+}
+
+.app-datepicker > input {
+    padding-right: 2.5rem;
+}
+
+.app-datepicker-toggle {
+    position: absolute;
+    top: 50%;
+    right: .35rem;
+    transform: translateY(-50%);
+    border: 0;
+    background: none;
+    padding: .25rem .35rem;
+    line-height: 1;
+    border-radius: var(--bs-border-radius-sm);
+    cursor: pointer;
+    opacity: .7;
+}
+
+.app-datepicker-toggle:hover,
+.app-datepicker-toggle:focus-visible {
+    opacity: 1;
+    background: var(--bs-tertiary-bg);
+}
+
+.app-datepicker-popup {
+    position: absolute;
+    z-index: 1060;
+    top: calc(100% + .25rem);
+    left: 0;
+    width: 18rem;
+    padding: .75rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 .5rem 1.5rem rgba(15, 23, 42, .12);
+}
+
+.app-datepicker-head {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    margin-bottom: .5rem;
+}
+
+.app-datepicker-title {
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.app-datepicker-nav {
+    border: 0;
+    background: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-body-color);
+}
+
+.app-datepicker-nav:hover,
+.app-datepicker-nav:focus-visible {
+    background: var(--bs-tertiary-bg);
+}
+
+.app-datepicker-grid {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: center;
+}
+
+.app-datepicker-grid th {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+    padding-bottom: .25rem;
+}
+
+.app-datepicker-day {
+    width: 2.2rem;
+    height: 2.1rem;
+    border: 0;
+    background: none;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-body-color);
+    font-size: .875rem;
+}
+
+.app-datepicker-day:hover:not(:disabled),
+.app-datepicker-day:focus-visible {
+    background: var(--bs-tertiary-bg);
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+
+.app-datepicker-day.is-outside {
+    color: var(--bs-secondary-color);
+    opacity: .6;
+}
+
+.app-datepicker-day.is-today {
+    font-weight: 700;
+    color: var(--bs-primary);
+}
+
+.app-datepicker-day.is-selected {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+.app-datepicker-day:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.app-datepicker-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: .5rem;
+}
