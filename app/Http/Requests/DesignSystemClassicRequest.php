@@ -9,12 +9,12 @@ final class DesignSystemClassicRequest extends FormRequest
 {
     public function rules(): array
     {
-        return ['name' => 'required|string|max:60', 'born_on' => 'required|date_br'];
+        return ['classic_name' => 'required|string|max:60', 'classic_date' => 'required|date_br'];
     }
 
     public function attributes(): array
     {
-        return ['name' => 'nome', 'born_on' => 'data'];
+        return ['classic_name' => 'nome', 'classic_date' => 'data'];
     }
 
     public function redirectTo(): string

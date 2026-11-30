@@ -258,3 +258,116 @@
     from { opacity: 0; }
     to { opacity: 1; }
 }
+
+/* ---- Pagina do design system (/admin/design-system) ---- */
+.ds-nav {
+    position: sticky;
+    top: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.ds-nav-link {
+    padding: .35rem .6rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+    font-size: .9rem;
+}
+
+.ds-nav-link:hover {
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+
+.ds-section {
+    padding-bottom: 2rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--bs-border-color);
+    scroll-margin-top: 1rem;
+}
+
+.ds-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: .75rem;
+}
+
+.ds-swatch {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    font-size: .8rem;
+}
+
+.ds-swatch-color {
+    display: block;
+    height: 3rem;
+    border-radius: var(--bs-border-radius);
+    border: 1px solid var(--bs-border-color);
+}
+
+.ds-empty {
+    padding: 2rem;
+    text-align: center;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+.ds-narrow {
+    max-width: 28rem;
+}
+
+.ds-converted {
+    position: sticky;
+    top: 1rem;
+    padding: 1rem;
+    background: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+.ds-converted pre {
+    margin: 0;
+    max-height: 32rem;
+    font-size: .8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.ds-snippet {
+    margin-top: 1rem;
+}
+
+.ds-snippet summary {
+    cursor: pointer;
+    color: var(--bs-primary);
+    font-size: .9rem;
+}
+
+.ds-snippet-body {
+    position: relative;
+    margin-top: .5rem;
+}
+
+.ds-snippet pre {
+    margin: 0;
+    padding: 1rem;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: var(--bs-border-radius);
+    font-size: .8rem;
+    overflow-x: auto;
+}
+
+.ds-copy {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    background: rgba(255, 255, 255, .9);
+}
+
+/* input-group com mensagem de erro: o feedback ocupa a linha de baixo. */
+.input-group.has-validation > .invalid-feedback {
+    width: 100%;
+}
