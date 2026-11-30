@@ -14,7 +14,8 @@ final class RequireDevelopment implements MiddlewareInterface
 {
     public static function isProduction(): bool
     {
-        return Env::get('APP_ENV') === 'production';
+        // "Production", " production " (editado a mao) tambem contam: na duvida, esconde.
+        return strtolower(trim((string) Env::get('APP_ENV', ''))) === 'production';
     }
 
     public function handle(array $routeParams): ?string

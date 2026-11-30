@@ -66,7 +66,7 @@ class DesignSystemExampleRequest extends FormRequest
         return '/admin/design-system#form-example';
     }
 
-    /** Apara os textos e tira o separador de milhar da quantidade ("1.234" -> "1234"). */
+    /** Apara os textos e tira o separador de milhar da quantidade ("1.234" -> "1234", "1.5" nao). */
     protected function prepare(array $input): array
     {
         foreach ($input as $field => $value) {
@@ -75,7 +75,8 @@ class DesignSystemExampleRequest extends FormRequest
             }
         }
 
-        if (is_string($input['quantity'] ?? null)) {
+        // So o milhar ("1.234", "12.345.678"): "1.5" segue como veio e a regra integer recusa.
+        if (is_string($input['quantity'] ?? null) && preg_match('/^\d{1,3}(\.\d{3})+$/', $input['quantity']) === 1) {
             $input['quantity'] = str_replace('.', '', $input['quantity']);
         }
 

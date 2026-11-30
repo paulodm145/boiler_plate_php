@@ -12,7 +12,7 @@ $required = ' <span class="text-danger">*</span>';
     </p>
     <div class="row g-4">
         <div class="col-xl-8">
-            <form id="ds-example-form" method="post" action="/admin/design-system/example" enctype="multipart/form-data" novalidate data-ajax>
+            <form id="ds-example-form" method="post" action="/admin/design-system/example#form-example" enctype="multipart/form-data" novalidate data-ajax>
                 <?= \App\Core\Csrf::field() ?>
                 <?php $formErrorFields = ['name', 'email', 'cpf', 'cnpj', 'cep', 'phone', 'born_on', 'credit', 'weight', 'quantity', 'code', 'plan', 'notes', 'accepted', 'attachment']; ?>
                 <?php require dirname(__DIR__) . '/partials/form-errors.php'; ?>
@@ -132,13 +132,15 @@ $required = ' <span class="text-danger">*</span>';
     <?= Form::feedback('cnpj') ?>
 
     <input class="form-control<?= Form::invalid('born_on') ?>" name="born_on" data-datepicker
-        value="<?= e(old('born_on', Br\Date::format($client['born_on']))) ?>">
+        value="<?= e(old('born_on', \App\Helpers\Br\Date::format($client['born_on']))) ?>">
     <?= Form::feedback('born_on') ?>
 
+    <!-- O "R$" fica no input-group: no valor vai so o numero BR ("1.234,56"), que Input::money le. -->
+    <?php $credit = $client['credit_cents'] === null ? '' : \App\Helpers\Number::format($client['credit_cents'] / 100, 2); ?>
     <div class="input-group has-validation">
         <span class="input-group-text">R$</span>
         <input class="form-control<?= Form::invalid('credit') ?>" name="credit" data-mask="money"
-            value="<?= e(old('credit', MoneyFormat::format($client['credit_cents']))) ?>">
+            value="<?= e(old('credit', $credit)) ?>">
         <?= Form::feedback('credit') ?>
     </div>
 </form>

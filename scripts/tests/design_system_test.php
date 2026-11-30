@@ -106,3 +106,34 @@ it('arquivo forjado com error NO_FILE nao vira resumo de um arquivo do servidor'
 
     assertSame(null, $data['attachment']);
 });
+
+it('quantidade so tira o ponto do milhar: 1.234 vale 1234, 1.5 e recusado', function (): void {
+    assertSame(1234, DesignSystemExampleRequest::validate(validExample(['quantity' => '1.234']))['quantity']);
+
+    try {
+        DesignSystemExampleRequest::validate(validExample(['quantity' => '1.5']));
+        throw new RuntimeException('devia ter lancado');
+    } catch (ValidationException $exception) {
+        assertTrue($exception->errors()->has('quantity'));
+    }
+});
+
+it('producao reconhecida mesmo com maiuscula e espaco no .env', function (): void {
+    $original = $_ENV['APP_ENV'] ?? null;
+
+    try {
+        foreach (['Production', ' production ', 'PRODUCTION'] as $value) {
+            $_ENV['APP_ENV'] = $value;
+            assertTrue(RequireDevelopment::isProduction(), $value);
+        }
+
+        $_ENV['APP_ENV'] = 'local';
+        assertFalse(RequireDevelopment::isProduction());
+    } finally {
+        if ($original === null) {
+            unset($_ENV['APP_ENV']);
+        } else {
+            $_ENV['APP_ENV'] = $original;
+        }
+    }
+});

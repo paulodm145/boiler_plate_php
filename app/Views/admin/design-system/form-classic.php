@@ -5,7 +5,7 @@
         Sem <code>data-ajax</code>, o envio recarrega a página. Com erro, o servidor volta para cá (303) com as mensagens e o que foi
         digitado (<code>old()</code>). É assim também que qualquer formulário funciona com o JavaScript desligado.
     </p>
-    <form method="post" action="/admin/design-system/classic" novalidate class="ds-narrow">
+    <form method="post" action="/admin/design-system/classic#form-classic" novalidate class="ds-narrow">
         <?= \App\Core\Csrf::field() ?>
         <?php $formErrorFields = ['classic_name', 'classic_date']; ?>
         <?php require dirname(__DIR__) . '/partials/form-errors.php'; ?>
