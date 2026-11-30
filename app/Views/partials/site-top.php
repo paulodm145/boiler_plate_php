@@ -41,7 +41,7 @@ $pageUrl = $canonical ?? $appUrl;
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-    <script>
+    <script nonce="<?= e(csp_nonce()) ?>">
         (function () {
             try {
                 var saved = localStorage.getItem('theme');
@@ -57,6 +57,8 @@ $pageUrl = $canonical ?? $appUrl;
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="/assets/css/site-theme.css?v=<?= Asset::version('assets/css/site-theme.css') ?>" rel="stylesheet">
+    <link href="<?= e(Asset::url('css/components.css')) ?>" rel="stylesheet">
+    <meta name="csrf-token" content="<?= e(\App\Core\Csrf::token()) ?>">
 </head>
 <body>
     <header class="site-head py-3">

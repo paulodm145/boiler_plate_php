@@ -5,9 +5,9 @@ $action = $isNew ? '/admin/users' : '/admin/users/' . $adminUser['uuid'] . '/edi
 require __DIR__ . '/partials/shell-top.php';
 ?>
             <h1 class="h3 mb-4"><?= $isNew ? 'Novo usuário' : 'Editar usuário' ?></h1>
-            <?php require __DIR__ . '/partials/form-errors.php'; ?>
-            <form method="post" action="<?= e($action) ?>" novalidate>
+            <form method="post" action="<?= e($action) ?>" novalidate data-ajax>
                 <?= \App\Core\Csrf::field() ?>
+                <?php require __DIR__ . '/partials/form-errors.php'; ?>
                 <div class="mb-3">
                     <label class="form-label" for="name">Nome <span class="text-danger">*</span></label>
                     <input class="form-control<?= Form::invalid('name') ?>" id="name" name="name" maxlength="120"
@@ -48,7 +48,7 @@ require __DIR__ . '/partials/shell-top.php';
                 </div>
             </form>
             <?php if (!$isNew): ?>
-                <form id="delete-user-form" method="post" action="/admin/users/<?= e($adminUser['uuid']) ?>/delete" onsubmit="return confirm('Excluir este usuário?');"><?= \App\Core\Csrf::field() ?></form>
+                <form id="delete-user-form" method="post" action="/admin/users/<?= e($adminUser['uuid']) ?>/delete" data-confirm="Excluir este usuário? Esta ação não pode ser desfeita." data-confirm-danger><?= \App\Core\Csrf::field() ?></form>
             <?php endif; ?>
 <?php require __DIR__ . '/partials/shell-bottom.php'; ?>
 </body>

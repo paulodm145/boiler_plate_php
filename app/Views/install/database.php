@@ -59,7 +59,7 @@ ob_start();
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(csp_nonce()) ?>">
 (function () {
     var form = document.getElementById('db-form');
     var button = document.getElementById('db-test');

@@ -20,7 +20,7 @@
                     <?php require __DIR__ . '/partials/users-table.php'; ?>
                 </div>
             </div>
+<?php $extraScripts = ['js/live-grid.js']; ?>
 <?php require __DIR__ . '/partials/shell-bottom.php'; ?>
-<script src="<?= e(\App\Helpers\Asset::url('js/live-grid.js')) ?>"></script>
 </body>
 </html>

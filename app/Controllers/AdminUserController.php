@@ -8,6 +8,7 @@ use App\Core\InstallState;
 use App\Core\View;
 use App\Http\Flash;
 use App\Http\ListQuery;
+use App\Http\Redirect;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Repositories\UserRepository;
@@ -61,7 +62,7 @@ class AdminUserController
         }
 
         Flash::success('Usuário criado.');
-        $this->redirect('/admin/users');
+        Redirect::to('/admin/users');
     }
 
     public function edit(string $userUuid): void
@@ -93,7 +94,7 @@ class AdminUserController
         }
 
         Flash::success('Usuário atualizado.');
-        $this->redirect('/admin/users');
+        Redirect::to('/admin/users');
     }
 
     public function delete(string $userUuid): void
@@ -108,13 +109,13 @@ class AdminUserController
 
         if (!$result->isOk()) {
             Flash::error((string) $result->message());
-            $this->redirect('/admin/users/' . $userUuid . '/edit');
+            Redirect::to('/admin/users/' . $userUuid . '/edit');
 
             return;
         }
 
         Flash::success('Usuário excluído.');
-        $this->redirect('/admin/users');
+        Redirect::to('/admin/users');
     }
 
     /** Dados do layout do admin (titulo, usuario logado, aviso de migrations). */
@@ -125,11 +126,5 @@ class AdminUserController
             'user' => Auth::user(),
             'pendingCount' => (new InstallState(dirname(__DIR__, 2)))->pendingCount(),
         ];
-    }
-
-    private function redirect(string $path): void
-    {
-        http_response_code(303);
-        header('Location: ' . $path);
     }
 }

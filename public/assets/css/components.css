@@ -1,0 +1,260 @@
+/*
+ * Componentes JS do boilerplate (docs/componentes-js.md): calendario, toasts e
+ * dialogos. Usa as variaveis do Bootstrap 5.3 (--bs-*), entao segue o tema.
+ */
+
+/* ---- Calendario (data-datepicker) ---- */
+.app-datepicker {
+    position: relative;
+    display: block;
+}
+
+.app-datepicker > input {
+    padding-right: 2.5rem;
+}
+
+.app-datepicker-toggle {
+    position: absolute;
+    top: 50%;
+    right: .35rem;
+    transform: translateY(-50%);
+    border: 0;
+    background: none;
+    padding: .25rem .35rem;
+    line-height: 1;
+    border-radius: var(--bs-border-radius-sm);
+    cursor: pointer;
+    opacity: .7;
+}
+
+.app-datepicker-toggle:hover,
+.app-datepicker-toggle:focus-visible {
+    opacity: 1;
+    background: var(--bs-tertiary-bg);
+}
+
+.app-datepicker-popup {
+    position: absolute;
+    z-index: 1060;
+    top: calc(100% + .25rem);
+    left: 0;
+    width: 18rem;
+    padding: .75rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 .5rem 1.5rem rgba(15, 23, 42, .12);
+}
+
+.app-datepicker-head {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    margin-bottom: .5rem;
+}
+
+.app-datepicker-title {
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.app-datepicker-nav {
+    border: 0;
+    background: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-body-color);
+}
+
+.app-datepicker-nav:hover,
+.app-datepicker-nav:focus-visible {
+    background: var(--bs-tertiary-bg);
+}
+
+.app-datepicker-grid {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: center;
+}
+
+.app-datepicker-grid th {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+    padding-bottom: .25rem;
+}
+
+.app-datepicker-day {
+    width: 2.2rem;
+    height: 2.1rem;
+    border: 0;
+    background: none;
+    border-radius: var(--bs-border-radius);
+    color: var(--bs-body-color);
+    font-size: .875rem;
+}
+
+.app-datepicker-day:hover:not([aria-disabled="true"]),
+.app-datepicker-day:focus-visible {
+    background: var(--bs-tertiary-bg);
+    outline: 2px solid var(--bs-primary);
+    outline-offset: -2px;
+}
+
+.app-datepicker-day.is-outside {
+    color: var(--bs-secondary-color);
+    opacity: .6;
+}
+
+.app-datepicker-day.is-today {
+    font-weight: 700;
+    color: var(--bs-primary);
+}
+
+.app-datepicker-day.is-selected {
+    background: var(--bs-primary);
+    color: #fff;
+}
+
+.app-datepicker-day[aria-disabled="true"] {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+/* Erro no campo de data: o input esta dentro do wrapper, entao o seletor irmao do
+   Bootstrap (.is-invalid ~ .invalid-feedback) nao alcanca a mensagem. */
+.app-datepicker:has(> .is-invalid) ~ .invalid-feedback {
+    display: block;
+}
+
+/* O icone de erro do Bootstrap fica antes do botao do calendario, nao embaixo dele. */
+.app-datepicker > .form-control.is-invalid {
+    padding-right: 4rem;
+    background-position: right 2.4rem center;
+}
+
+.app-datepicker-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: .5rem;
+}
+
+/* ---- Toasts (App.toast) ---- */
+.app-toasts {
+    position: fixed;
+    z-index: 1090;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    width: min(22rem, calc(100vw - 2rem));
+}
+
+.app-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .75rem .9rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border: 1px solid var(--bs-border-color);
+    border-left: 4px solid var(--app-toast-color, var(--bs-primary));
+    border-radius: var(--bs-border-radius);
+    box-shadow: 0 .4rem 1.2rem rgba(15, 23, 42, .1);
+    animation: app-toast-in .18s ease-out;
+}
+
+.app-toast.is-leaving {
+    opacity: 0;
+    transform: translateX(.5rem);
+    transition: opacity .18s, transform .18s;
+}
+
+.app-toast-success { --app-toast-color: var(--bs-success); }
+.app-toast-error { --app-toast-color: var(--bs-danger); }
+.app-toast-warning { --app-toast-color: var(--bs-warning); }
+.app-toast-info { --app-toast-color: var(--bs-info); }
+
+.app-toast-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    font-size: .9rem;
+}
+
+.app-toast-title {
+    font-size: .8rem;
+    color: var(--app-toast-color);
+}
+
+.app-toast-close {
+    font-size: .7rem;
+    margin-top: .2rem;
+}
+
+@keyframes app-toast-in {
+    from { opacity: 0; transform: translateY(-.35rem); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 575.98px) {
+    .app-toasts {
+        left: 1rem;
+        right: 1rem;
+        width: auto;
+    }
+}
+
+/* ---- Dialogos (App.dialog, data-confirm) ---- */
+.app-dialog-open {
+    overflow: hidden;
+}
+
+.app-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(15, 23, 42, .45);
+    animation: app-fade-in .15s ease-out;
+}
+
+.app-dialog {
+    width: min(26rem, 100%);
+    padding: 1.25rem 1.25rem 1rem;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 1rem 2.5rem rgba(15, 23, 42, .2);
+}
+
+.app-dialog-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin-bottom: .5rem;
+}
+
+.app-dialog-message {
+    margin-bottom: 1.25rem;
+    color: var(--bs-secondary-color);
+    white-space: pre-line;
+}
+
+.app-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+}
+
+@keyframes app-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
