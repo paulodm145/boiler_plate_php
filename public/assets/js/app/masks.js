@@ -27,9 +27,9 @@
             case 'money':
                 return function (value, typing) { return typing ? F.moneyTyping(value) : F.money(value); };
             case 'decimal':
-                return function (value) { return F.decimal(value, argument === null ? 2 : Number(argument)); };
+                return function (value, typing) { return F.decimal(value, argument === null ? 2 : Number(argument), typing); };
             case 'weight':
-                return function (value) { return F.decimal(value, 3); };
+                return function (value, typing) { return F.decimal(value, 3, typing); };
             case 'integer':
                 return function (value) { return F.integer(value, input.dataset.maskThousands !== 'false'); };
             default:
@@ -77,10 +77,15 @@
         input.addEventListener('input', function (event) {
             var before = input.value;
             var caret = input.selectionStart === null ? before.length : input.selectionStart;
-            var typing = !event.inputType || event.inputType !== 'insertFromPaste';
+            var typing = ['insertFromPaste', 'insertFromDrop'].indexOf(event.inputType) === -1;
+
+            // Decimal/peso: o "." digitado (teclado em ingles, celular) e a virgula decimal.
+            if ((kind === 'decimal' || kind === 'weight') && event.data === '.' && caret > 0 && before.charAt(caret - 1) === '.') {
+                before = before.slice(0, caret - 1) + ',' + before.slice(caret);
+            }
             var formatted = format(before, typing);
 
-            if (formatted === before) {
+            if (formatted === input.value) {
                 return;
             }
 

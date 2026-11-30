@@ -91,3 +91,24 @@ test('monthGrid: 6 semanas comecando no domingo', () => {
     const january = F.monthGrid(2026, 1);
     equal(january[0][0], { y: 2025, m: 12, d: 28, outside: true });
 });
+
+test('money: inteiro BR com milhar mantem o valor (o servidor le 1.000 como mil)', () => {
+    equal(F.money('1.000'), '1.000,00');
+    equal(F.money('R$ 1.500'), '1.500,00');
+    equal(F.money('12.345.678'), '12.345.678,00');
+    equal(F.money('1.50'), '1,50');
+});
+
+test('decimal: ponto como separador decimal quando nao pode ser milhar; sinal mantido', () => {
+    equal(F.decimal('1.5', 3), '1,5');
+    equal(F.decimal('1234.567', 3), '1.234,567');
+    equal(F.decimal('1.234', 3), '1.234');
+    equal(F.decimal('1.234,5', 3), '1.234,5');
+    equal(F.decimal('-1,5', 2), '-1,5');
+    equal(F.decimal('-', 2), '-');
+});
+
+test('decimal na digitacao: os pontos sao o milhar que a propria mascara pos', () => {
+    equal(F.decimal('1.2345', 3, true), '12.345');
+    equal(F.decimal('1.234,5', 3, true), '1.234,5');
+});

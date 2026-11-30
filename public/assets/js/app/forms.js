@@ -125,7 +125,7 @@
             setBusy(form, false);
             form.dispatchEvent(new CustomEvent('ajax:error', { detail: error, bubbles: true }));
 
-            if (error.status === 422 && error.fields) {
+            if (error.status === 422 && Object.keys(error.fields || {}).length > 0) {
                 showErrors(form, error.fields);
 
                 return;

@@ -97,7 +97,7 @@
     font-size: .875rem;
 }
 
-.app-datepicker-day:hover:not(:disabled),
+.app-datepicker-day:hover:not([aria-disabled="true"]),
 .app-datepicker-day:focus-visible {
     background: var(--bs-tertiary-bg);
     outline: 2px solid var(--bs-primary);
@@ -119,9 +119,21 @@
     color: #fff;
 }
 
-.app-datepicker-day:disabled {
+.app-datepicker-day[aria-disabled="true"] {
     opacity: .3;
     cursor: not-allowed;
+}
+
+/* Erro no campo de data: o input esta dentro do wrapper, entao o seletor irmao do
+   Bootstrap (.is-invalid ~ .invalid-feedback) nao alcanca a mensagem. */
+.app-datepicker:has(> .is-invalid) ~ .invalid-feedback {
+    display: block;
+}
+
+/* O icone de erro do Bootstrap fica antes do botao do calendario, nao embaixo dele. */
+.app-datepicker > .form-control.is-invalid {
+    padding-right: 4rem;
+    background-position: right 2.4rem center;
 }
 
 .app-datepicker-foot {

@@ -26,7 +26,45 @@ it('o CSP so libera scripts com o nonce da resposta', function (): void {
     assertContains("form-action 'self'", $csp);
 });
 
-it('nenhuma view tem script sem nonce nem handler inline on*=', function (): void {
+/**
+ * Problemas de CSP num trecho de view: <script> sem atributo nonce, handler on*= e
+ * href="javascript:". Os blocos <?php ... ?> viram um marcador antes da busca, senao o
+ * "?>" de um <?= ... ?> encerraria a tag no meio e esconderia o que vem depois.
+ */
+function cspProblems(string $html): array
+{
+    $html = (string) preg_replace('/<\?(?:php|=)?.*?\?>/s', 'PHP', $html);
+    $problems = [];
+
+    preg_match_all('#<script\b[^>]*>#i', $html, $scripts);
+
+    foreach ($scripts[0] as $tag) {
+        if (preg_match('#\snonce\s*=#i', $tag) !== 1) {
+            $problems[] = $tag;
+        }
+    }
+
+    preg_match_all('#<[a-z][^>]*>#i', $html, $tags);
+
+    foreach ($tags[0] as $tag) {
+        if (preg_match('#\son[a-z]+\s*=#i', $tag) === 1 || preg_match('#\shref\s*=\s*["\']?\s*javascript:#i', $tag) === 1) {
+            $problems[] = $tag;
+        }
+    }
+
+    return $problems;
+}
+
+it('a varredura pega handler depois de um <?= ?> e script com nonce falso', function (): void {
+    assertSame(1, count(cspProblems('<input class="form-control<?= Form::invalid(\'x\') ?>" onchange="go()">')));
+    assertSame(1, count(cspProblems('<script data-x="nonce=1">x</script>')));
+    assertSame(0, count(cspProblems('<script src="<?= $u ?>" nonce="<?= e(csp_nonce()) ?>"></script>')));
+    assertSame(1, count(cspProblems('<SCRIPT\n src="a.js"></SCRIPT>')));
+    assertSame(1, count(cspProblems('<a href="javascript:alert(1)">x</a>')));
+    assertSame(0, count(cspProblems('<button data-confirm="Sair?" class="btn">Sair</button>')));
+});
+
+it('nenhuma view tem script sem nonce, handler on*= ou href javascript:', function (): void {
     $views = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/app/Views', FilesystemIterator::SKIP_DOTS));
     $problems = [];
 
@@ -35,21 +73,10 @@ it('nenhuma view tem script sem nonce nem handler inline on*=', function (): voi
             continue;
         }
 
-        $html = (string) file_get_contents($file->getPathname());
         $name = str_replace(dirname(__DIR__, 2) . '/', '', $file->getPathname());
 
-        preg_match_all('#<script\b[^>]*>#i', $html, $tags);
-
-        foreach ($tags[0] as $tag) {
-            if (stripos($tag, 'nonce=') === false) {
-                $problems[] = $name . ': ' . $tag;
-            }
-        }
-
-        if (preg_match_all('#<[a-z][^>]*\son[a-z]+\s*=#i', $html, $handlers)) {
-            foreach ($handlers[0] as $handler) {
-                $problems[] = $name . ': ' . trim($handler);
-            }
+        foreach (cspProblems((string) file_get_contents($file->getPathname())) as $problem) {
+            $problems[] = $name . ': ' . $problem;
         }
     }
 

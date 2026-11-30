@@ -213,7 +213,9 @@
                     tabindex: isFocused ? '0' : '-1',
                     'aria-label': day.d + ' de ' + MONTHS[day.m - 1] + ' de ' + day.y,
                     'aria-selected': isSelected ? 'true' : 'false',
-                    disabled: !inRange(picker.input, day)
+                    // aria-disabled, nao disabled: um botao desabilitado nao recebe foco e o
+                    // teclado se perderia ao andar ate um dia fora de data-min/data-max.
+                    'aria-disabled': inRange(picker.input, day) ? null : 'true'
                 }, [String(day.d)]);
 
                 button.addEventListener('click', function () {

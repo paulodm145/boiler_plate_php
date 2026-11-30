@@ -167,8 +167,10 @@
         }
 
         var br = /^(\d{1,3}(?:\.\d{3})*|\d+),(\d*)$/.exec(raw);
-        var dot = new RegExp('^(\\d+)\\.(\\d{1,' + places + '})$').exec(raw);
-        var match = br && br[2].length <= places ? br : dot;
+        var dot = places > 0 ? new RegExp('^(\\d+)\\.(\\d{1,' + places + '})$').exec(raw) : null;
+        // Inteiro com milhar ("1.000", "12.345.678"): reais inteiros, como o servidor le.
+        var whole = /^(\d{1,3}(?:\.\d{3})+)$/.exec(raw);
+        var match = br && br[2].length <= places ? br : (whole ? [raw, whole[1], ''] : dot);
 
         if (!match) {
             return moneyFromDigits(raw, places);
@@ -191,20 +193,32 @@
     /**
      * Decimal (peso, quantidade): quem digita controla a virgula; milhar automatico na
      * parte inteira; casas alem de `places` sao cortadas. "1234,5678" (3) -> "1.234,567".
+     * Sem virgula, um ponto unico vale como decimal quando nao pode ser milhar ("1.5",
+     * "1234.567"; teclado em ingles), mas "1.234" continua mil duzentos e trinta e quatro.
+     * Um "-" no comeco e mantido (o servidor aceita negativos). Na digitacao (`typing`),
+     * os pontos sao o milhar que a propria mascara pos; o "." digitado o masks.js troca por ",".
      */
-    function decimal(value, places) {
-        var raw = text(value);
-        var commaAt = raw.indexOf(',');
-        var integerPart = digits(commaAt === -1 ? raw : raw.slice(0, commaAt));
-        var fractionPart = commaAt === -1 ? '' : digits(raw.slice(commaAt + 1)).slice(0, places);
+    function decimal(value, places, typing) {
+        var raw = text(value).trim();
+        var sign = raw.charAt(0) === '-' ? '-' : '';
+        var body = sign ? raw.slice(1) : raw;
+        var single = typing ? null : /^(\d+)\.(\d+)$/.exec(body);
+
+        if (body.indexOf(',') === -1 && single && (single[2].length !== 3 || single[1].length > 3)) {
+            body = single[1] + ',' + single[2];
+        }
+
+        var commaAt = body.indexOf(',');
+        var integerPart = digits(commaAt === -1 ? body : body.slice(0, commaAt));
+        var fractionPart = commaAt === -1 ? '' : digits(body.slice(commaAt + 1)).slice(0, places);
 
         if (integerPart === '' && fractionPart === '' && commaAt === -1) {
-            return '';
+            return sign;
         }
 
         var integer = groupThousands(stripLeadingZeros(integerPart === '' ? '0' : integerPart));
 
-        return commaAt === -1 || places === 0 ? integer : integer + ',' + fractionPart;
+        return sign + (commaAt === -1 || places === 0 ? integer : integer + ',' + fractionPart);
     }
 
     function integer(value, thousands) {
