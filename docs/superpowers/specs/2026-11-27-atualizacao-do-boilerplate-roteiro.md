@@ -74,8 +74,8 @@ Cada fase segue o mesmo caminho: design, plano, branch própria, TDD, suíte ver
 - [x] *Não é objetivo:* validação completa no cliente. O servidor é a fonte da verdade.
 
 ### Fase 7 — Design system
-- [ ] Página no admin com os componentes, os tokens e **formulários de exemplo** usando FormRequest, máscaras, calendário, erros por campo, envio AJAX e toasts.
-- [ ] Guia de uso e checklist "formulário novo" no CLAUDE.md.
+- [x] Página no admin com os componentes, os tokens e **formulários de exemplo** usando FormRequest, máscaras, calendário, erros por campo, envio AJAX e toasts.
+- [x] Guia de uso e checklist "formulário novo" no CLAUDE.md.
 
 ## Fora do escopo (por enquanto)
 - S3, Redis e fila: viram fases independentes, depois deste roteiro.

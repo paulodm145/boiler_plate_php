@@ -13,6 +13,8 @@ Componentes **sem dependência e sem build**, ligados por atributo HTML (`data-*
 | `dialog.js` | `App.dialog` e `data-confirm` |
 | `forms.js` | `form[data-ajax]` |
 
+Veja todos funcionando em **`/admin/design-system`**, disponível fora de produção, com um formulário completo de exemplo e um trecho "Como usar" em cada seção.
+
 Regra de ouro: **sem JavaScript, tudo continua funcionando**. O formulário envia normalmente e o servidor valida com as regras do `FormRequest`. O JavaScript só formata, avisa e evita recarregar a página.
 
 ## Máscaras (`data-mask`)
