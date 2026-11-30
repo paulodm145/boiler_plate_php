@@ -98,3 +98,11 @@ it('resumo do arquivo nao traz o caminho temporario', function (): void {
 
     assertSame(['name' => 'foto.png', 'type' => 'image/png', 'size' => filesize($path)], $summary);
 });
+
+it('arquivo forjado com error NO_FILE nao vira resumo de um arquivo do servidor', function (): void {
+    $data = DesignSystemExampleRequest::validate(validExample([
+        'attachment' => ['name' => 'x', 'tmp_name' => __FILE__, 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0],
+    ]));
+
+    assertSame(null, $data['attachment']);
+});

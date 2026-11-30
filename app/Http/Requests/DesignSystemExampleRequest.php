@@ -95,8 +95,14 @@ class DesignSystemExampleRequest extends FormRequest
             'quantity' => ($data['quantity'] ?? '') === '' ? null : (int) $data['quantity'],
             'cnpj' => ($data['cnpj'] ?? '') === '' ? null : Cnpj::format($data['cnpj']),
             'accepted' => true,
-            'attachment' => isset($data['attachment']['tmp_name']) ? static::fileSummary($data['attachment']) : null,
+            'attachment' => is_array($data['attachment'] ?? null) && static::isUpload($data['attachment']) ? static::fileSummary($data['attachment']) : null,
         ]);
+    }
+
+    /** So arquivo que veio de upload HTTP desta requisicao (a regra file ja exigiu isso). */
+    protected static function isUpload(array $file): bool
+    {
+        return ($file['error'] ?? null) === UPLOAD_ERR_OK && is_string($file['tmp_name'] ?? null) && is_uploaded_file($file['tmp_name']);
     }
 
     /** O que o exemplo mostra do arquivo (nunca o caminho temporario). */

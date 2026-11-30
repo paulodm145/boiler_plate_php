@@ -212,3 +212,9 @@ it('campo de arquivo opcional sem arquivo escolhido conta como vazio', function 
     assertTrue(v(['avatar' => $none], ['avatar' => 'nullable|file|mimes:jpg'])->passes());
     assertSame('O campo avatar é obrigatório.', v(['avatar' => $none], ['avatar' => 'required|file'])->errors()->first('avatar'));
 });
+
+it('validated devolve null para campo de arquivo sem upload (nunca o array como veio)', function (): void {
+    $forged = ['name' => 'x', 'tmp_name' => '/etc/passwd', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0];
+
+    assertSame(['f' => null], v(['f' => $forged], ['f' => 'nullable|file'])->validated());
+});
