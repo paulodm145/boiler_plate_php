@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AdminAuthController;
+use App\Controllers\AdminDesignSystemController;
 use App\Controllers\Api\V1\StatusController as ApiStatusController;
 use App\Controllers\Api\V1\UserController as ApiUserController;
 use App\Controllers\AdminDashboardController;
@@ -15,6 +16,7 @@ use App\Controllers\HomeController;
 use App\Core\Middleware\Api\Authenticate as ApiAuthenticate;
 use App\Core\Middleware\RequireAuth;
 use App\Core\Middleware\RequireAuthJson;
+use App\Core\Middleware\RequireDevelopment;
 use App\Core\Middleware\VerifyCsrfToken;
 use App\Core\Router;
 
@@ -45,6 +47,11 @@ return function (Router $router): void {
     // redirect HTML do RequireAuth, e vem antes do CSRF porque sessao expirada
     // tambem nao tem token.
     $router->post('/admin/atualizar/run', [AdminUpdateController::class, 'run'], [RequireAuthJson::class, VerifyCsrfToken::class]);
+
+    // Design system: vitrine viva dos componentes, so fora de producao (APP_ENV != production).
+    $router->get('/admin/design-system', [AdminDesignSystemController::class, 'show'], [RequireAuth::class, RequireDevelopment::class]);
+    $router->post('/admin/design-system/example', [AdminDesignSystemController::class, 'submitExample'], [VerifyCsrfToken::class, RequireAuth::class, RequireDevelopment::class]);
+    $router->post('/admin/design-system/classic', [AdminDesignSystemController::class, 'submitClassic'], [VerifyCsrfToken::class, RequireAuth::class, RequireDevelopment::class]);
 
     // ---------------------------------------------------------------------
     // API REST (docs/api.md). Tudo sob /api: sem sessao, sem cookie, sem CSRF,
