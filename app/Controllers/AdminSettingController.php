@@ -6,6 +6,7 @@ use App\Core\Auth;
 use App\Core\InstallState;
 use App\Core\View;
 use App\Http\Flash;
+use App\Http\Redirect;
 use App\Http\Requests\UpdateSettingsRequest;
 use App\Services\Settings\SettingsService;
 
@@ -34,7 +35,6 @@ class AdminSettingController
         $this->settings->update(UpdateSettingsRequest::validate());
 
         Flash::success('Configurações salvas.');
-        http_response_code(303);
-        header('Location: /admin/settings');
+        Redirect::to('/admin/settings');
     }
 }

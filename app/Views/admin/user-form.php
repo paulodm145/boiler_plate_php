@@ -6,7 +6,7 @@ require __DIR__ . '/partials/shell-top.php';
 ?>
             <h1 class="h3 mb-4"><?= $isNew ? 'Novo usuário' : 'Editar usuário' ?></h1>
             <?php require __DIR__ . '/partials/form-errors.php'; ?>
-            <form method="post" action="<?= e($action) ?>" novalidate>
+            <form method="post" action="<?= e($action) ?>" novalidate data-ajax>
                 <?= \App\Core\Csrf::field() ?>
                 <div class="mb-3">
                     <label class="form-label" for="name">Nome <span class="text-danger">*</span></label>

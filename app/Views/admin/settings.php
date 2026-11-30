@@ -16,7 +16,7 @@ require __DIR__ . '/partials/shell-top.php';
 
             <?php require __DIR__ . '/partials/form-errors.php'; ?>
 
-            <form method="post" action="/admin/settings" novalidate>
+            <form method="post" action="/admin/settings" novalidate data-ajax>
                 <?= \App\Core\Csrf::field() ?>
                 <div class="mb-3">
                     <label class="form-label" for="site_name">Nome da aplicação <span class="text-danger">*</span></label>
@@ -46,7 +46,7 @@ require __DIR__ . '/partials/shell-top.php';
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="smtp_port">Porta<?= $envBadge('smtp_port') ?></label>
-                        <input class="form-control<?= Form::invalid('smtp_port') ?>" id="smtp_port" name="smtp_port" type="text" inputmode="numeric" value="<?= $value('smtp_port') ?>">
+                        <input class="form-control<?= Form::invalid('smtp_port') ?>" id="smtp_port" name="smtp_port" type="text" inputmode="numeric" data-mask="integer" data-mask-thousands="false" maxlength="5" value="<?= $value('smtp_port') ?>">
                         <?= Form::feedback('smtp_port') ?>
                     </div>
                 </div>

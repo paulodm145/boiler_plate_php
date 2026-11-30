@@ -134,7 +134,9 @@ it('primeira visita: old devolve o padrao e errors vazio', function (): void {
 
     ob_start();
     require dirname(__DIR__, 2) . '/app/Views/admin/partials/form-errors.php';
-    assertSame('', trim((string) ob_get_clean()));
+    $html = (string) ob_get_clean();
+    assertContains('data-form-errors hidden', $html, 'sem erros o resumo fica oculto (e existe para o AJAX)');
+    assertFalse(str_contains($html, '<li>'));
 });
 
 it('erros e old valem por uma requisicao', function (): void {
