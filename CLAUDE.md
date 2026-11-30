@@ -133,6 +133,14 @@ Guide: **`docs/componentes-js.md`**. Zero-dependency, no-build components in `pu
 - No `innerHTML` with user/server data in JS — build nodes with `App.el()` and `textContent`.
 - JS logic tests (pure functions in `format.js`): `docker run --rm -v "$(pwd):/app" -w /app node:20-alpine node scripts/js-tests/run.js` (own runner, no npm, Node only in dev).
 
+## Design system
+
+**Before building a screen, open `/admin/design-system`** (logged in, available only when `APP_ENV` is not `production` — `RequireDevelopment` answers 404 there and the menu item disappears). It shows, working, the color tokens and typography, buttons, alerts/Flash/badges/empty states, a **complete reference form** (every mask, the date picker, BR rules, `data-ajax`, per-field errors and a panel with the data already converted by `transform()`), a classic no-AJAX form, dialogs/toasts and a paginated listing — each section with a copyable "Como usar" snippet. Copy from it instead of improvising markup.
+
+- Each section is a partial in `app/Views/admin/design-system/` that keeps the example **and** its snippet together (they change together). To add a component: create the partial, add it to `$sections` in `app/Views/admin/design-system.php`, wire any demo JS in `public/assets/js/design-system.js` (`App.register`, no inline handlers).
+- The page never persists anything (`AdminDesignSystemController` + `DesignSystemExampleRequest`/`DesignSystemClassicRequest`).
+- A page with more than one form passes `$formErrorFields = [...]` before including `partials/form-errors.php`, so each summary shows only its own fields.
+
 ## Helpers: what already exists
 
 Before writing text, date, number or input handling by hand, look here. `App\Helpers` is pure (no request, no business rules, no state). Simple helpers have **no unit tests by the owner's decision** — the code that uses them (validation rules, services) is tested at its own level.
@@ -211,7 +219,7 @@ $result = $this->clients->create($data);         // Service
 
 **In the views** (`app/functions.php`, `App\Http\Form`): `old('field', $default)`, `errors()->first('field')`, `Form::invalid('field')` (` is-invalid` on the input), `Form::feedback('field')` (`<div class="invalid-feedback">`), the summary partial `admin/partials/form-errors.php` and `Flash::success()`/`error()` (shown by `shell-top.php`). Validation state lives one request (`flash_validation_state()` in `public/index.php`).
 
-**New-form checklist:** summary at the top (`form-errors.php`) **and** each field red with its message below (`Form::invalid` + `Form::feedback`); `<span class="text-danger">*</span>` on required labels; `value="<?= e(old('field', $current)) ?>"`; `Csrf::field()`; `novalidate` on the `<form>` so the server messages are the ones shown; **`data-mask` on every BR/number field and `data-datepicker` on every date** (see `docs/componentes-js.md`); `data-ajax` to validate without reloading; `data-confirm` on destructive actions; the controller ends with `Redirect::to()`. Existing forms may keep only the summary.
+**New-form checklist** (the complete reference form is on `/admin/design-system`): summary at the top (`form-errors.php`, **inside** the `<form>`) **and** each field red with its message below (`Form::invalid` + `Form::feedback`); `<span class="text-danger">*</span>` on required labels; `value="<?= e(old('field', $current)) ?>"`; `Csrf::field()`; `novalidate` on the `<form>` so the server messages are the ones shown; **`data-mask` on every BR/number field and `data-datepicker` on every date** (see `docs/componentes-js.md`); `data-ajax` to validate without reloading; `data-confirm` on destructive actions; the controller ends with `Redirect::to()`. Existing forms may keep only the summary.
 
 ## Listing (pagination)
 

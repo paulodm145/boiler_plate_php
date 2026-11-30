@@ -16,6 +16,10 @@ $navItems = [
     ['href' => '/admin/users', 'icon' => 'users', 'label' => 'Usuários', 'prefix' => '/admin/users'],
     ['href' => '/admin/settings', 'icon' => 'gear', 'label' => 'Configurações', 'prefix' => '/admin/settings'],
 ];
+
+if (!\App\Core\Middleware\RequireDevelopment::isProduction()) {
+    $navItems[] = ['href' => '/admin/design-system', 'icon' => 'palette', 'label' => 'Design system', 'prefix' => '/admin/design-system'];
+}
 ?>
 <div class="offcanvas-lg offcanvas-start admin-sidebar" tabindex="-1" id="adminSidebar" aria-labelledby="adminSidebarLabel">
     <div class="offcanvas-header d-lg-none">

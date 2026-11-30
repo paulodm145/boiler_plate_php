@@ -122,10 +122,22 @@ class Validator
         return $this->errorBag;
     }
 
-    /** So os campos que tem regra (e que vieram na entrada), com o valor como veio. */
+    /**
+     * So os campos que tem regra (e que vieram na entrada), com o valor como veio. Campo de
+     * arquivo sem upload (UPLOAD_ERR_NO_FILE) vira null: o array nunca segue adiante, porque
+     * um corpo JSON pode imitar $_FILES apontando para um arquivo do servidor.
+     */
     public function validated(): array
     {
-        return array_intersect_key($this->data, $this->rules);
+        $validated = array_intersect_key($this->data, $this->rules);
+
+        foreach ($validated as $field => $value) {
+            if (is_array($value) && array_key_exists('tmp_name', $value) && ($value['error'] ?? null) === UPLOAD_ERR_NO_FILE) {
+                $validated[$field] = null;
+            }
+        }
+
+        return $validated;
     }
 
     private function run(): void

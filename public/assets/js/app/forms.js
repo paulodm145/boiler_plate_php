@@ -38,17 +38,29 @@
         }
     }
 
-    /** Mensagem embaixo do campo (reaproveita o .invalid-feedback do servidor, se houver). */
+    /**
+     * Mensagem embaixo do campo, no mesmo lugar que o Form::feedback() do servidor poe:
+     * reaproveita o .invalid-feedback que ja existe no bloco do campo; senao cria no fim do
+     * .input-group (depois do "kg"/"R$"), depois do label no .form-check, ou logo apos o campo.
+     */
     function feedbackFor(field) {
+        var group = field.closest('.input-group');
+        var check = field.closest('.form-check');
         var holder = field.closest('.app-datepicker') || field;
-        var existing = holder.parentNode.querySelector('.invalid-feedback');
+        var scope = group || check || holder.parentNode;
+        var existing = scope.querySelector('.invalid-feedback');
 
         if (existing) {
             return existing;
         }
 
         var feedback = App.el('div', { class: 'invalid-feedback', 'data-ajax-feedback': '' });
-        holder.parentNode.insertBefore(feedback, holder.nextSibling);
+
+        if (group || check) {
+            (group || check).appendChild(feedback);
+        } else {
+            holder.parentNode.insertBefore(feedback, holder.nextSibling);
+        }
 
         return feedback;
     }
