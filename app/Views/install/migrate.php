@@ -22,8 +22,8 @@ ob_start();
 
 <div class="actions" id="migration-actions"></div>
 
-<script src="/assets/js/migrate-progress.js"></script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(\App\Helpers\Asset::url('js/migrate-progress.js')) ?>"></script>
+<script nonce="<?= e(csp_nonce()) ?>">
     window.startMigrationProgress({
         endpoint: '/install/migrate/run',
         nextUrl: '/install/admin'

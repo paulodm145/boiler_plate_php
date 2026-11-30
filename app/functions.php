@@ -48,3 +48,11 @@ if (!function_exists('errors')) {
         return new \App\Validation\ErrorBag($_SESSION['_errors_current'] ?? []);
     }
 }
+
+if (!function_exists('csp_nonce')) {
+    /** Nonce de CSP da requisicao, para todo <script> das views: <script nonce="<?= e(csp_nonce()) ?>">. */
+    function csp_nonce(): string
+    {
+        return \App\Http\Csp::nonce();
+    }
+}

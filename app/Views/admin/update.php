@@ -29,8 +29,8 @@
             <?php endif; ?>
 <?php require __DIR__ . '/partials/shell-bottom.php'; ?>
 <?php if ($pending !== []): ?>
-<script src="/assets/js/migrate-progress.js"></script>
-<script>
+<script nonce="<?= e(csp_nonce()) ?>" src="<?= e(\App\Helpers\Asset::url('js/migrate-progress.js')) ?>"></script>
+<script nonce="<?= e(csp_nonce()) ?>">
     window.startMigrationProgress({
         endpoint: '/admin/atualizar/run',
         nextUrl: '/admin/atualizar',

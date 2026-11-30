@@ -48,7 +48,7 @@ require __DIR__ . '/partials/shell-top.php';
                 </div>
             </form>
             <?php if (!$isNew): ?>
-                <form id="delete-user-form" method="post" action="/admin/users/<?= e($adminUser['uuid']) ?>/delete" onsubmit="return confirm('Excluir este usuário?');"><?= \App\Core\Csrf::field() ?></form>
+                <form id="delete-user-form" method="post" action="/admin/users/<?= e($adminUser['uuid']) ?>/delete" data-confirm="Excluir este usuário? Esta ação não pode ser desfeita." data-confirm-danger><?= \App\Core\Csrf::field() ?></form>
             <?php endif; ?>
 <?php require __DIR__ . '/partials/shell-bottom.php'; ?>
 </body>
