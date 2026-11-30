@@ -65,13 +65,13 @@ Cada fase segue o mesmo caminho: design, plano, branch própria, TDD, suíte ver
 - [ ] **Autenticação da API (JWT) fica fora desta fase:** o dono vai desenvolvê-la numa tarefa separada, com instruções próprias.
 
 ### Fase 6 — Componentes JavaScript (sem dependências)
-- [ ] **CSP de scripts com nonce** entra nesta fase, junto com os componentes.
-- [ ] **Máscaras** aplicadas por atributo (`data-mask="cpf"`): CPF, **CNPJ alfanumérico**, CEP, telefone, data, moeda, peso, decimal, inteiro, e **máscara customizada** (`data-mask="##.###-AA"`).
-- [ ] **Calendário próprio:** mostra sempre `dd/mm/aaaa`, envia `aaaa-mm-dd` em campo oculto e não depende do idioma do navegador. Navegável pelo teclado.
-- [ ] **Helper de AJAX** sobre `fetch`: JSON, CSRF automático e tratamento de erro. Uma resposta 422 marca os campos.
-- [ ] **Formulário AJAX opcional:** envia por fetch e pinta os erros por campo vindos do servidor.
-- [ ] **Toasts** e **alert/confirm** sóbrios, com Promise, substituindo o `confirm()` nativo.
-- [ ] *Não é objetivo:* validação completa no cliente. O servidor é a fonte da verdade.
+- [x] **CSP de scripts com nonce** entra nesta fase, junto com os componentes.
+- [x] **Máscaras** aplicadas por atributo (`data-mask="cpf"`): CPF, **CNPJ alfanumérico**, CEP, telefone, data, moeda, peso, decimal, inteiro, e **máscara customizada** (`data-mask="##.###-AA"`).
+- [x] **Calendário próprio:** mostra e envia `dd/mm/aaaa` (o servidor valida com `date_br` e converte no `FormRequest`), sem depender do idioma do navegador. Navegável pelo teclado.
+- [x] **Helper de AJAX** sobre `fetch`: JSON, CSRF automático e tratamento de erro. Uma resposta 422 marca os campos.
+- [x] **Formulário AJAX opcional:** envia por fetch e pinta os erros por campo vindos do servidor.
+- [x] **Toasts** e **alert/confirm** sóbrios, com Promise, substituindo o `confirm()` nativo.
+- [x] *Não é objetivo:* validação completa no cliente. O servidor é a fonte da verdade.
 
 ### Fase 7 — Design system
 - [ ] Página no admin com os componentes, os tokens e **formulários de exemplo** usando FormRequest, máscaras, calendário, erros por campo, envio AJAX e toasts.

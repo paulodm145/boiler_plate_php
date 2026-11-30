@@ -124,6 +124,15 @@ Full guide — how to declare API routes, versioning, request/response formats, 
 - Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which **denies everything with 401 until JWT is implemented** (separate task by the owner). Public routes stay outside that group. CORS and per-client rate limits come with the authentication.
 - Never return the internal `id` or `password`; public identifiers only.
 
+## Frontend components & CSP
+
+Guide: **`docs/componentes-js.md`**. Zero-dependency, no-build components in `public/assets/js/app/`, loaded on every admin/site page by `app/Views/partials/scripts.php` and wired by `data-*` attributes (`window.App`): `data-mask` (cpf, **alphanumeric cnpj**, cep, phone, date, money, decimal:N, weight, integer, custom `##.###-AA`), `data-datepicker` (always `dd/mm/aaaa`; never `<input type="date">`), `form[data-ajax]` (422 paints fields + `[data-form-errors]`), `data-confirm` (+ `data-confirm-danger`), `App.http` (fetch with CSRF + single error format), `App.toast`, `App.dialog`. Masked fields post the **formatted text** the server rules expect (`cpf`, `cnpj`, `date_br`, `money`, `decimal_br`, `weight`); convert in `FormRequest::transform()`. Everything must still work without JS.
+
+- After a POST, controllers answer with **`App\Http\Redirect::to($path)`** (303 for the browser, `{"redirect"}` for AJAX) — otherwise `fetch` follows the 303 and the intermediate GET consumes the `Flash`.
+- **CSP:** `script-src 'nonce-...' 'strict-dynamic'` is enforced. Every `<script>` in a view needs `nonce="<?= e(csp_nonce()) ?>"`; inline `on*=` handlers never run (use `data-confirm`/`addEventListener`). `scripts/tests/csp_test.php` fails the suite otherwise. Page-specific scripts: `$extraScripts = ['js/x.js'];` before `shell-bottom.php`.
+- No `innerHTML` with user/server data in JS — build nodes with `App.el()` and `textContent`.
+- JS logic tests (pure functions in `format.js`): `docker run --rm -v "$(pwd):/app" -w /app node:20-alpine node scripts/js-tests/run.js` (own runner, no npm, Node only in dev).
+
 ## Helpers: what already exists
 
 Before writing text, date, number or input handling by hand, look here. `App\Helpers` is pure (no request, no business rules, no state). Simple helpers have **no unit tests by the owner's decision** — the code that uses them (validation rules, services) is tested at its own level.
@@ -202,7 +211,7 @@ $result = $this->clients->create($data);         // Service
 
 **In the views** (`app/functions.php`, `App\Http\Form`): `old('field', $default)`, `errors()->first('field')`, `Form::invalid('field')` (` is-invalid` on the input), `Form::feedback('field')` (`<div class="invalid-feedback">`), the summary partial `admin/partials/form-errors.php` and `Flash::success()`/`error()` (shown by `shell-top.php`). Validation state lives one request (`flash_validation_state()` in `public/index.php`).
 
-**New-form checklist:** summary at the top (`form-errors.php`) **and** each field red with its message below (`Form::invalid` + `Form::feedback`); `<span class="text-danger">*</span>` on required labels; `value="<?= e(old('field', $current)) ?>"`; `Csrf::field()`; `novalidate` on the `<form>` so the server messages are the ones shown; masks and date picker on BR fields (phase 6). Existing forms may keep only the summary.
+**New-form checklist:** summary at the top (`form-errors.php`) **and** each field red with its message below (`Form::invalid` + `Form::feedback`); `<span class="text-danger">*</span>` on required labels; `value="<?= e(old('field', $current)) ?>"`; `Csrf::field()`; `novalidate` on the `<form>` so the server messages are the ones shown; **`data-mask` on every BR/number field and `data-datepicker` on every date** (see `docs/componentes-js.md`); `data-ajax` to validate without reloading; `data-confirm` on destructive actions; the controller ends with `Redirect::to()`. Existing forms may keep only the summary.
 
 ## Listing (pagination)
 
