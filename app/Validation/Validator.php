@@ -94,7 +94,7 @@ class Validator
         self::$extensions[$name] = [$rule, $message];
     }
 
-    /** Conexao usada por unique/exists (padrao: Database::shared()). */
+    /** Conexao usada por unique/exists sem prefixo (padrao: a principal). Com `conexao.tabela` vale sempre a conexao nomeada. */
     public function setDatabase(Database $database): static
     {
         $this->database = $database;
@@ -353,6 +353,22 @@ class Validator
         return $this->database ?? Database::shared();
     }
 
+    /**
+     * Separa `tabela` ou `conexao.tabela` e devolve a conexao e a tabela validadas.
+     *
+     * @return array{0: Database, 1: string}
+     */
+    private function tableTarget(string $spec): array
+    {
+        if (str_contains($spec, '.')) {
+            [$connection, $table] = explode('.', $spec, 2);
+
+            return [Database::connection($this->identifier($connection)), $this->identifier($table)];
+        }
+
+        return [$this->db(), $this->identifier($spec)];
+    }
+
     protected function ruleString(mixed $value): bool
     {
         return is_string($value);
@@ -445,10 +461,10 @@ class Validator
         return $this->ruleDate($value) && $other !== null && (string) $value > $other;
     }
 
-    /** unique:tabela,coluna[,ignorarId[,colunaId]] */
+    /** unique:[conexao.]tabela,coluna[,ignorarId[,colunaId]] (sem diferenciar maiusculas) */
     protected function ruleUnique(mixed $value, array $params): bool
     {
-        $table = $this->identifier($params[0] ?? '');
+        [$database, $table] = $this->tableTarget($params[0] ?? '');
         $column = $this->identifier($params[1] ?? '');
         $text = $this->text($value);
 
@@ -456,7 +472,7 @@ class Validator
             return false;
         }
 
-        $sql = 'SELECT 1 FROM ' . $table . ' WHERE ' . $column . ' = :value';
+        $sql = 'SELECT 1 FROM ' . $table . ' WHERE ' . $database->dialect()->lowerEquals($column, 'value');
         $bindings = ['value' => $text];
 
         if (($params[2] ?? '') !== '') {
@@ -464,18 +480,21 @@ class Validator
             $bindings['ignore'] = $params[2];
         }
 
-        return $this->db()->fetch($sql . ' LIMIT 1', $bindings) === null;
+        return $database->fetch($sql . ' LIMIT 1', $bindings) === null;
     }
 
-    /** exists:tabela,coluna */
+    /** exists:[conexao.]tabela,coluna (sem diferenciar maiusculas) */
     protected function ruleExists(mixed $value, array $params): bool
     {
-        $table = $this->identifier($params[0] ?? '');
+        [$database, $table] = $this->tableTarget($params[0] ?? '');
         $column = $this->identifier($params[1] ?? '');
         $text = $this->text($value);
 
         return $text !== null
-            && $this->db()->fetch('SELECT 1 FROM ' . $table . ' WHERE ' . $column . ' = :value LIMIT 1', ['value' => $text]) !== null;
+            && $database->fetch(
+                'SELECT 1 FROM ' . $table . ' WHERE ' . $database->dialect()->lowerEquals($column, 'value') . ' LIMIT 1',
+                ['value' => $text]
+            ) !== null;
     }
 
     protected function ruleFile(mixed $value): bool
