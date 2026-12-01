@@ -10,7 +10,7 @@ echo "\nRateLimiter\n";
 function rateLimitsFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    $database->pdo()->exec(
         'CREATE TABLE rate_limits (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             rate_key VARCHAR(191) NOT NULL UNIQUE,
@@ -147,7 +147,7 @@ it('cleanupExpired() nao propaga excecao se a query falhar', function (): void {
 
     // Derruba a tabela de proposito pra forcar um erro real de SQL na
     // limpeza, sem depender da chance probabilistica de mt_rand() disparar.
-    RateLimiter::connection()->connection()->exec('DROP TABLE rate_limits');
+    RateLimiter::connection()->pdo()->exec('DROP TABLE rate_limits');
 
     $method->invoke(null);
 

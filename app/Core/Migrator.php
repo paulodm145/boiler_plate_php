@@ -139,7 +139,7 @@ class Migrator
         $startedAt = microtime(true);
 
         try {
-            $this->database->connection()->exec($sql);
+            $this->database->pdo()->exec($sql);
             $this->database->execute(
                 'INSERT INTO migrations (migration) VALUES (:migration)',
                 ['migration' => $name]
@@ -161,7 +161,7 @@ class Migrator
             return;
         }
 
-        $this->database->connection()->exec(
+        $this->database->pdo()->exec(
             'CREATE TABLE IF NOT EXISTS migrations (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                 migration VARCHAR(255) NOT NULL UNIQUE,

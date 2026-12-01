@@ -11,7 +11,7 @@ echo "\nUserRepository\n";
 function usersFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    $database->pdo()->exec(
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,

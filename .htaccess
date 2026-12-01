@@ -15,7 +15,7 @@ ErrorDocument 403 /erro-acesso-negado
 RewriteEngine On
 
 RewriteRule ^(\.env|\.env\.install)$ - [F,L]
-RewriteRule ^(app|database|scripts|storage|lib|docs|docker)/ - [F,L]
+RewriteRule ^(app|config|database|scripts|storage|lib|docs|docker)/ - [F,L]
 # Quando o document root e a raiz do projeto (hospedagem compartilhada),
 # nada fora de public/ deve ser servido direto: arquivos ocultos, codigo e
 # documentacao da raiz.

@@ -11,7 +11,7 @@ echo "\nUserService\n";
 function usersTable(): \App\Database\Database
 {
     $db = testDatabase();
-    $db->connection()->exec(
+    $db->pdo()->exec(
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,
