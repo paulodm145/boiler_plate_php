@@ -36,9 +36,15 @@ final class PasswordResetService
      */
     public function requestLink(string $email): void
     {
-        if ($this->users->findByEmail($email) === null) {
+        $user = $this->users->findByEmail($email);
+
+        if ($user === null) {
             return;
         }
+
+        // Endereco gravado, nao o digitado: no PostgreSQL a busca ignora maiusculas
+        // e a chave de password_resets nao.
+        $email = (string) $user['email'];
 
         $token = bin2hex(random_bytes(32));
         $this->resets->create($email, hash('sha256', $token), self::TOKEN_MINUTES);

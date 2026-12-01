@@ -400,6 +400,8 @@ class InstallController
 
         try {
             Connector::connect([
+                // Mesmo search_path default que config/database.php usara no app.
+                'schema' => $values['DB_CONNECTION'] === 'pgsql' ? 'public' : null,
                 'driver' => $values['DB_CONNECTION'],
                 'host' => $values['DB_HOST'] ?? '',
                 'port' => $values['DB_PORT'],

@@ -29,6 +29,18 @@ it('requestLink de e-mail existente grava o token e envia; inexistente nao envia
     assertTrue($service->isValidToken($match[1]));
 });
 
+it('requestLink com variacao de maiusculas reaproveita a unica linha de password_resets', function (): void {
+    [$service, $users, $resets] = resetServiceFixture();
+    $users->create(['name' => 'Ana', 'email' => 'ana@exemplo.com', 'password' => 'segredo123']);
+
+    $service->requestLink('Ana@Exemplo.com');
+    $service->requestLink('ana@exemplo.com');
+
+    $property = new ReflectionProperty(PasswordResetRepository::class, 'database');
+    $count = (int) $property->getValue($resets)->fetch('SELECT COUNT(*) AS total FROM password_resets')['total'];
+    assertSame(1, $count);
+});
+
 it('reset com token valido troca a senha, apaga o token e devolve o usuario', function (): void {
     [$service, $users, $resets] = resetServiceFixture();
     $users->create(['name' => 'Ana', 'email' => 'ana@exemplo.com', 'password' => 'segredo123']);

@@ -99,6 +99,25 @@ it('falha de conexao nao vaza a senha', function (): void {
     assertTrue(!str_contains($message, 'S3nh@-Secreta'), $message);
 });
 
+it('acesso negado no banco real nao vaza a senha', function (): void {
+    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
+    $setting = static fn (string $test, string $fallback, string $default): string
+        => getenv($test) ?: (string) \App\Core\Env::get($fallback, $default);
+
+    $message = databaseExceptionMessage(fn () => Connector::connect([
+        'driver' => $driver,
+        'host' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
+        'port' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
+        'database' => testDatabaseName(),
+        'username' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
+        'password' => 'S3nh@-Secreta',
+        'charset' => 'utf8mb4',
+    ]));
+
+    assertContains('Falha ao conectar', $message);
+    assertTrue(!str_contains($message, 'S3nh@-Secreta'), $message);
+});
+
 it('dsn do mysql e do pgsql', function (): void {
     assertSame('mysql:host=h;port=3306;dbname=d;charset=utf8mb4', Connector::dsn([
         'driver' => 'mysql',
@@ -117,5 +136,7 @@ it('dsn do mysql e do pgsql', function (): void {
 });
 
 it('driver() vem do PDO quando nao informado', function (): void {
-    assertSame(getenv('TEST_DB_CONNECTION') ?: 'mysql', testDatabase()->driver());
+    $db = testDatabase();
+
+    assertSame(getenv('TEST_DB_CONNECTION') ?: 'mysql', (new Database($db->pdo()))->driver());
 });

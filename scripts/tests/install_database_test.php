@@ -67,3 +67,21 @@ it('mensagem de falha nao contem a senha', function (): void {
     assertTrue($error !== null, 'a conexao na porta 1 deveria falhar');
     assertFalse(str_contains((string) $error, 'S3nh@-Secreta'), 'a senha apareceu na mensagem: ' . $error);
 });
+
+it('acesso negado no banco real nao vaza a senha na mensagem', function (): void {
+    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
+    $setting = static fn (string $test, string $fallback, string $default): string
+        => getenv($test) ?: (string) Env::get($fallback, $default);
+
+    $error = InstallController::databaseError(InstallController::databaseValues(installDatabaseForm([
+        'DB_CONNECTION' => $driver,
+        'DB_HOST' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
+        'DB_PORT' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
+        'DB_DATABASE' => testDatabaseName(),
+        'DB_USERNAME' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
+        'DB_PASSWORD' => 'S3nh@-Secreta',
+    ])));
+
+    assertContains('Falha ao conectar', (string) $error);
+    assertFalse(str_contains((string) $error, 'S3nh@-Secreta'), 'a senha apareceu na mensagem: ' . $error);
+});
