@@ -2,6 +2,10 @@
 
 namespace App\Database;
 
+use App\Database\Dialect\Dialect;
+use App\Database\Dialect\MySqlDialect;
+use App\Database\Dialect\PostgresDialect;
+use InvalidArgumentException;
 use PDO;
 use PDOStatement;
 use RuntimeException;
@@ -11,6 +15,8 @@ class Database
     private PDO $pdo;
 
     private ?string $driver;
+
+    private ?Dialect $dialect = null;
 
     /** @var array<string, Database> Conexoes ja abertas nesta requisicao, por nome. */
     private static array $connections = [];
@@ -95,6 +101,16 @@ class Database
     public function driver(): string
     {
         return $this->driver ??= (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    }
+
+    /** Diferencas de SQL do driver desta conexao. */
+    public function dialect(): Dialect
+    {
+        return $this->dialect ??= match ($this->driver()) {
+            'mysql' => new MySqlDialect(),
+            'pgsql' => new PostgresDialect(),
+            default => throw new InvalidArgumentException('Driver sem dialeto: ' . $this->driver()),
+        };
     }
 
     public function query(string $sql, array $params = []): PDOStatement
