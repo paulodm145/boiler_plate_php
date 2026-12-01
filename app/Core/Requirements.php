@@ -2,6 +2,8 @@
 
 namespace App\Core;
 
+use App\Database\Drivers;
+
 class Requirements
 {
     private const MINIMUM_PHP = '8.2.0';
@@ -17,7 +19,9 @@ class Requirements
     {
         return [
             $this->phpVersion(),
-            $this->extension('pdo_mysql', true),
+            $this->databaseDriver(),
+            $this->extension('pdo_mysql', false),
+            $this->extension('pdo_pgsql', false),
             $this->extension('mbstring', true),
             $this->extension('dom', true),
             // Nao fatais: sem elas so a exportacao em Excel (zip) e a checagem de tipo dos uploads (fileinfo) param.
@@ -47,6 +51,27 @@ class Requirements
             'label' => 'PHP ' . self::MINIMUM_PHP . ' ou superior',
             'ok' => $ok,
             'detail' => 'Versao encontrada: ' . PHP_VERSION,
+            'fatal' => true,
+        ];
+    }
+
+    // Basta um driver PDO habilitado; os itens de cada driver sao so informativos.
+    private function databaseDriver(): array
+    {
+        $available = [];
+
+        foreach (Drivers::SUPPORTED as $driver) {
+            if (extension_loaded($driver['extension'])) {
+                $available[] = $driver['label'];
+            }
+        }
+
+        return [
+            'label' => 'Extensao pdo_mysql ou pdo_pgsql',
+            'ok' => $available !== [],
+            'detail' => $available !== []
+                ? 'Disponivel para: ' . implode(', ', $available) . '.'
+                : 'Habilite pdo_mysql (MySQL) ou pdo_pgsql (PostgreSQL) no painel da hospedagem.',
             'fatal' => true,
         ];
     }

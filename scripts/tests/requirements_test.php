@@ -14,10 +14,10 @@ function requirementsRoot(): string
     return $root;
 }
 
-function requirementByLabel(array $items, string $needle): array
+function requirementByLabel(array $items, string $needle, bool $exact = false): array
 {
     foreach ($items as $item) {
-        if (strpos($item['label'], $needle) !== false) {
+        if ($exact ? $item['label'] === $needle : strpos($item['label'], $needle) !== false) {
             return $item;
         }
     }
@@ -43,10 +43,22 @@ it('exige PHP 8.2.0 ou superior', function (): void {
     assertSame('PHP 8.2.0 ou superior', requirementByLabel($items, 'PHP ')['label']);
 });
 
-it('reporta pdo_mysql', function (): void {
+it('exige pelo menos um driver de banco', function (): void {
+    $item = requirementByLabel((new Requirements(requirementsRoot()))->check(), 'Extensao pdo_mysql ou pdo_pgsql', exact: true);
+
+    assertTrue($item['fatal']);
+    assertSame(extension_loaded('pdo_mysql') || extension_loaded('pdo_pgsql'), $item['ok']);
+});
+
+it('lista cada driver como opcional', function (): void {
     $items = (new Requirements(requirementsRoot()))->check();
 
-    assertSame(extension_loaded('pdo_mysql'), requirementByLabel($items, 'pdo_mysql')['ok']);
+    foreach (['pdo_mysql', 'pdo_pgsql'] as $extension) {
+        $item = requirementByLabel($items, 'Extensao ' . $extension, exact: true);
+
+        assertFalse($item['fatal'], $extension);
+        assertSame(extension_loaded($extension), $item['ok'], $extension);
+    }
 });
 
 it('reporta mbstring', function (): void {

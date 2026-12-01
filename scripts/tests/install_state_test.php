@@ -87,9 +87,10 @@ it('pendingCount e zero quando o banco nao responde', function (): void {
 it('pendingCount devolve count correto de migrations pendentes', function (): void {
     try {
         $db = testDatabase();
-        $testDbName = testDatabaseName();
-        $_ENV['DB_DATABASE'] = $testDbName;
         Database::reset();
+        // InstallState usa Database::shared(): registra o banco de teste como a
+        // conexao principal, seja qual for o driver da suite.
+        Database::setConnection((string) Env::get('DB_CONNECTION', 'mysql'), $db);
 
         $root = tempDir();
         mkdir($root . '/database/migrations', 0777, true);
