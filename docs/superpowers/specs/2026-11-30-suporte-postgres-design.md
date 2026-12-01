@@ -69,7 +69,7 @@ O modelo é o do Laravel: um arquivo de configuração com as conexões por apel
    - trigger ou nada no `updated_at`: o `ON UPDATE CURRENT_TIMESTAMP` some, e o repositório grava o `updated_at` onde importa;
    - sem `ENGINE`, `CHARSET` nem `UNSIGNED`.
    
-   **Instalações MySQL existentes não mudam:** o Migrator registra pelo nome-base (`001_create_users_table`), então a migration já rodada não roda de novo com outro nome de arquivo.
+   **Instalações MySQL existentes não mudam:** o Migrator registra pelo nome lógico (`001_create_users_table.sql`), então a migration já rodada não roda de novo com outro nome de arquivo.
 7. **Instalador:**
    - seleção de banco (MySQL ou PostgreSQL), com a porta padrão de cada um, que muda ao trocar a seleção;
    - testa a conexão pelo driver escolhido e grava `DB_CONNECTION=mysql|pgsql`;
@@ -114,6 +114,6 @@ Ao escrever SQL do projeto:
 - A conexão principal usa sempre `DB_*`, e as extras usam `<APELIDO>_DB_*`.
 - O `LIKE` do QueryBuilder vira `ILIKE` no Postgres, para os dois bancos se comportarem igual.
 - Repositório escolhe a conexão por propriedade ou por argumento do construtor.
-- O Migrator registra pelo nome-base, para as instalações MySQL atuais não rodarem as migrations de novo.
+- O Migrator registra pelo nome lógico, para as instalações MySQL atuais não rodarem as migrations de novo.
 - O serviço Postgres do docker-compose fica num perfil e só sobe quando pedido.
 - As fixtures de teste não são reescritas: um tradutor de DDL só de teste atende a rodada única em Postgres.
