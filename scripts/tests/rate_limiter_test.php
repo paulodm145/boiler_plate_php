@@ -10,7 +10,7 @@ echo "\nRateLimiter\n";
 function rateLimitsFixture(): Database
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE rate_limits (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             rate_key VARCHAR(191) NOT NULL UNIQUE,

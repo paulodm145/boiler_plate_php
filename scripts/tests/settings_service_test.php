@@ -10,7 +10,7 @@ echo "\nSettingsService\n";
 function settingsService(): SettingsService
 {
     $db = testDatabase();
-    $db->pdo()->exec(
+    fixtureExec($db,
         'CREATE TABLE settings (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             setting_key VARCHAR(80) NOT NULL UNIQUE,

@@ -14,7 +14,7 @@ echo "\nAdminPasswordResetController\n";
 function controllerWithTestRepositories(): array
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,
@@ -25,7 +25,7 @@ function controllerWithTestRepositories(): array
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE password_resets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             email VARCHAR(180) NOT NULL UNIQUE,
@@ -34,7 +34,7 @@ function controllerWithTestRepositories(): array
             created_at DATETIME NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE rate_limits (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             rate_key VARCHAR(191) NOT NULL UNIQUE,

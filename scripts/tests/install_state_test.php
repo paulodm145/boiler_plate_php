@@ -102,7 +102,7 @@ it('pendingCount devolve count correto de migrations pendentes', function (): vo
 
         assertSame(2, (new InstallState($root))->pendingCount());
 
-        $db->pdo()->exec("INSERT INTO migrations (migration) VALUES ('001_first.sql')");
+        fixtureExec($db, "INSERT INTO migrations (migration) VALUES ('001_first.sql')");
 
         assertSame(1, (new InstallState($root))->pendingCount());
     } finally {

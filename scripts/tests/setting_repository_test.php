@@ -10,7 +10,7 @@ echo "\nSettingRepository\n";
 function settingsFixture(): Database
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE settings (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             setting_key VARCHAR(80) NOT NULL UNIQUE,

@@ -27,7 +27,7 @@ class TableLess extends Model
 function widgetFixture(): Database
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE widgets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid VARCHAR(36) NULL,
@@ -325,7 +325,7 @@ class Tag extends Model
 function authorBookFixture(): Database
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE authors (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
@@ -333,7 +333,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE books (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             author_id INT UNSIGNED NOT NULL,
@@ -342,7 +342,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE covers (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             book_id INT UNSIGNED NOT NULL,
@@ -351,7 +351,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE tags (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
@@ -359,7 +359,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE author_tag (
             author_id INT UNSIGNED NOT NULL,
             tag_id INT UNSIGNED NOT NULL
@@ -442,7 +442,7 @@ use App\Models\User;
 function realUsersFixture(): Database
 {
     $database = testDatabase();
-    $database->pdo()->exec(
+    fixtureExec($database,
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,

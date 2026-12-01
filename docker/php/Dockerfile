@@ -1,5 +1,5 @@
 FROM php:8.2-apache
-# Alvo de producao: PHP 8.2 + Apache + MySQL. O dev usa a mesma versao de
+# Alvo de producao: PHP 8.2 + Apache + MySQL ou PostgreSQL. O dev usa a mesma versao de
 # proposito, pra pegar incompatibilidade aqui e nao so depois do deploy.
 # Ao trocar a versao, ajuste tambem app/Core/Requirements.php (MINIMUM_PHP).
 
@@ -18,9 +18,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libwebp-dev \
         libfreetype6-dev \
         default-mysql-client \
+        libpq-dev \
+        postgresql-client \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" pdo pdo_mysql mysqli mbstring dom zip opcache gd \
+    && docker-php-ext-install -j"$(nproc)" pdo pdo_mysql pdo_pgsql mysqli mbstring dom zip opcache gd \
     && a2enmod rewrite headers \
     && groupmod -g "${PGID}" www-data \
     && usermod -u "${PUID}" -g "${PGID}" www-data
