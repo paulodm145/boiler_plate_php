@@ -24,6 +24,11 @@ class TableLess extends Model
 {
 }
 
+class ExtraWidget extends Widget
+{
+    protected ?string $connection = 'extra';
+}
+
 function widgetFixture(): Database
 {
     $database = testDatabase();
@@ -495,4 +500,47 @@ it('App\\Models\\User gera o uuid automaticamente e permite buscar por ele', fun
 
     assertTrue(is_string($user->uuid) && strlen($user->uuid) === 36);
     assertSame($user->id, User::findByUuid($user->uuid)->id);
+});
+
+it('model usa a conexao declarada em $connection', function (): void {
+    $db = widgetFixture();
+    Model::forgetConnection();
+    Database::setConnection('extra', $db);
+
+    try {
+        assertTrue(ExtraWidget::connection() === $db);
+    } finally {
+        Database::reset();
+        Model::forgetConnection();
+    }
+});
+
+it('model sem $connection usa a default', function (): void {
+    $db = widgetFixture();
+    Model::forgetConnection();
+    Database::useConfig(['default' => 'padrao', 'connections' => ['padrao' => ['driver' => $db->driver()]]]);
+    Database::setConnection('padrao', $db);
+
+    try {
+        assertTrue(Widget::connection() === $db);
+    } finally {
+        Database::useConfig(null);
+        Database::reset();
+        Model::forgetConnection();
+    }
+});
+
+it('where LIKE ignora maiusculas nos dois bancos', function (): void {
+    widgetFixture();
+    Widget::create(['name' => 'Caneta Azul']);
+    Widget::create(['name' => 'Lapis']);
+
+    assertSame(1, Widget::query()->where('name', 'LIKE', 'caneta%')->count());
+});
+
+it('create devolve o id inteiro', function (): void {
+    widgetFixture();
+    $widget = Widget::create(['name' => 'Caixa']);
+
+    assertTrue(is_int($widget->id) && $widget->id > 0);
 });

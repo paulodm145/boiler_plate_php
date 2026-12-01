@@ -51,6 +51,10 @@ class QueryBuilder
         $param = 'p' . $this->paramCounter;
         $this->paramCounter++;
 
+        if ($operator === 'LIKE') {
+            $operator = $this->connection()->dialect()->like();
+        }
+
         $this->wheres[] = $column . ' ' . $operator . ' :' . $param;
         $this->bindings[$param] = $boundValue;
 

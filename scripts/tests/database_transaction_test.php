@@ -8,7 +8,7 @@ function txDatabase(): \App\Database\Database
 {
     $db = testDatabase();
     $db->execute('DROP TABLE IF EXISTS tx_probe');
-    $db->execute('CREATE TABLE tx_probe (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB');
+    fixtureExec($db, 'CREATE TABLE tx_probe (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB');
 
     return $db;
 }

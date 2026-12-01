@@ -18,7 +18,7 @@ function paginationDb(int $rows = 23): \App\Database\Database
 {
     $db = testDatabase();
     $db->execute('DROP TABLE IF EXISTS page_probe');
-    $db->execute('CREATE TABLE page_probe (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(40), created_at DATETIME)');
+    fixtureExec($db, 'CREATE TABLE page_probe (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(40), created_at DATETIME)');
 
     for ($i = 1; $i <= $rows; $i++) {
         $db->execute('INSERT INTO page_probe (name, created_at) VALUES (:name, :created)', [
