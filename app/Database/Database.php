@@ -2,46 +2,115 @@
 
 namespace App\Database;
 
-use App\Core\Env;
+use App\Database\Dialect\Dialect;
+use App\Database\Dialect\MySqlDialect;
+use App\Database\Dialect\PostgresDialect;
+use InvalidArgumentException;
 use PDO;
-use PDOException;
 use PDOStatement;
+use RuntimeException;
 
 class Database
 {
-    private $pdo;
+    private PDO $pdo;
 
-    private static $shared;
+    private ?string $driver;
+
+    private ?Dialect $dialect = null;
+
+    /** @var array<string, Database> Conexoes ja abertas nesta requisicao, por nome. */
+    private static array $connections = [];
+
+    /** Configuracao lida de config/database.php (ou injetada por useConfig()). */
+    private static ?array $config = null;
+
+    /** Configuracao injetada pelos testes; null = ler config/database.php. */
+    private static ?array $configOverride = null;
 
     /** Estado de transacao por conexao PDO (profundidade e se uma interna falhou). */
     private static ?\WeakMap $transactions = null;
 
-    public function __construct(?PDO $pdo = null)
+    /**
+     * Sem PDO, abre a conexao default de config/database.php. Os testes
+     * passam seu proprio PDO (e, se quiserem, o driver).
+     */
+    public function __construct(?PDO $pdo = null, ?string $driver = null)
     {
-        $this->pdo = $pdo ?: $this->createConnection();
+        if ($pdo === null) {
+            $config = self::connectionConfig(self::defaultName());
+            $pdo = Connector::connect($config);
+            $driver ??= (string) $config['driver'];
+        }
+
+        $this->pdo = $pdo;
+        $this->driver = $driver;
     }
 
     /**
-     * Uma unica conexao PDO reaproveitada por request, pra quem so precisa
-     * "a conexao real configurada no .env" (Repositories/Migrator sem
-     * Database injetado). Sem isso, cada `new Database()` abre seu proprio
-     * handshake MySQL — uma unica request admin podia abrir 2-3 conexoes
-     * (Migrator + UserRepository + o InstallState::pendingCount() do
-     * shell-top.php). Nunca use isto em teste — testes sempre injetam sua
-     * propria Database isolada, ligada ao banco de teste.
+     * Conexao compartilhada por nome dentro da requisicao/processo. Sem nome,
+     * devolve a `default` de config/database.php; se a default estiver vazia
+     * ou nao existir no array, a primeira conexao do array. Evita abrir um
+     * handshake por `new Database()` (Repositories/Migrator sem Database
+     * injetado). Nunca use isto em teste sem setConnection(): testes sempre
+     * injetam sua propria Database isolada, ligada ao banco de teste.
      */
-    public static function shared(): self
+    public static function connection(?string $name = null): self
     {
-        if (self::$shared === null) {
-            self::$shared = new self();
+        $name ??= self::defaultName();
+
+        if (!isset(self::$connections[$name])) {
+            $config = self::connectionConfig($name);
+            self::$connections[$name] = new self(Connector::connect($config), (string) $config['driver']);
         }
 
-        return self::$shared;
+        return self::$connections[$name];
     }
 
-    public function connection(): PDO
+    /** O mesmo que connection() sem nome: a conexao principal. */
+    public static function shared(): self
+    {
+        return self::connection();
+    }
+
+    /** Registra uma conexao pronta com o nome dado (para os testes). */
+    public static function setConnection(string $name, Database $database): void
+    {
+        self::$connections[$name] = $database;
+    }
+
+    /** Esquece as conexoes abertas e a configuracao lida. */
+    public static function reset(): void
+    {
+        self::$connections = [];
+        self::$config = null;
+    }
+
+    /** Usa esta configuracao no lugar de config/database.php (para os testes); null volta ao arquivo. */
+    public static function useConfig(?array $config): void
+    {
+        self::$configOverride = $config;
+        self::$config = null;
+    }
+
+    public function pdo(): PDO
     {
         return $this->pdo;
+    }
+
+    /** `mysql` ou `pgsql`. Sem driver informado no construtor, vem do PDO. */
+    public function driver(): string
+    {
+        return $this->driver ??= (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    }
+
+    /** Diferencas de SQL do driver desta conexao. */
+    public function dialect(): Dialect
+    {
+        return $this->dialect ??= match ($this->driver()) {
+            'mysql' => new MySqlDialect(),
+            'pgsql' => new PostgresDialect(),
+            default => throw new InvalidArgumentException('Driver sem dialeto: ' . $this->driver()),
+        };
     }
 
     public function query(string $sql, array $params = []): PDOStatement
@@ -72,33 +141,6 @@ class Database
     public function lastInsertId(): string
     {
         return $this->pdo->lastInsertId();
-    }
-
-    private function createConnection(): PDO
-    {
-        $connection = Env::get('DB_CONNECTION', 'mysql');
-
-        if ($connection !== 'mysql') {
-            throw new PDOException('Unsupported database connection: ' . $connection);
-        }
-
-        $host = Env::get('DB_HOST', '127.0.0.1');
-        $port = Env::get('DB_PORT', '3306');
-        $database = Env::get('DB_DATABASE', 'app');
-        $charset = Env::get('DB_CHARSET', 'utf8mb4');
-        $username = Env::get('DB_USERNAME', 'root');
-        $password = Env::get('DB_PASSWORD', '');
-        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=%s', $host, $port, $database, $charset);
-
-        try {
-            return new PDO($dsn, $username, $password, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-            ]);
-        } catch (PDOException $exception) {
-            throw new PDOException('Database connection failed: ' . $exception->getMessage(), (int) $exception->getCode());
-        }
     }
 
     /**
@@ -162,5 +204,47 @@ class Database
         self::$transactions ??= new \WeakMap();
 
         return self::$transactions[$this->pdo] ??= (object) ['depth' => 0, 'rollbackOnly' => false];
+    }
+
+    private static function config(): array
+    {
+        if (self::$config === null) {
+            $config = self::$configOverride ?? require dirname(__DIR__, 2) . '/config/database.php';
+            self::$config = is_array($config) ? $config : [];
+        }
+
+        return self::$config;
+    }
+
+    private static function defaultName(): string
+    {
+        $config = self::config();
+        $connections = $config['connections'] ?? [];
+        $default = (string) ($config['default'] ?? '');
+
+        if ($default !== '' && isset($connections[$default])) {
+            return $default;
+        }
+
+        $first = array_key_first($connections);
+
+        if ($first === null) {
+            throw new RuntimeException('Nenhuma conexao de banco configurada em config/database.php.');
+        }
+
+        return (string) $first;
+    }
+
+    private static function connectionConfig(string $name): array
+    {
+        $connections = self::config()['connections'] ?? [];
+
+        if (!isset($connections[$name]) || !is_array($connections[$name])) {
+            throw new RuntimeException(
+                'Conexao de banco "' . $name . '" nao existe em config/database.php.'
+            );
+        }
+
+        return $connections[$name];
     }
 }

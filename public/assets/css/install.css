@@ -103,7 +103,8 @@ body {
     font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
     width: 100%;
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--line);
@@ -111,7 +112,8 @@ body {
     font: inherit;
 }
 
-.field input:focus {
+.field input:focus,
+.field select:focus {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
 }

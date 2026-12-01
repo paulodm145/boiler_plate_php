@@ -33,11 +33,13 @@ class RateLimiter
     // qualquer uma das duas gravar sua tentativa, estourando o limite. Pra
     // bloquear de forma segura sob concorrencia, use o valor devolvido por
     // hit() (a escrita e a leitura da contagem acontecem atomicamente na
-    // mesma linha, via ON DUPLICATE KEY UPDATE + lock de linha do InnoDB).
+    // mesma linha: ON DUPLICATE KEY UPDATE + lock de linha do InnoDB no
+    // MySQL, ON CONFLICT DO UPDATE + lock de linha no PostgreSQL).
     public static function tooManyAttempts(string $key, int $maxAttempts): bool
     {
         $row = self::connection()->fetch(
-            'SELECT attempts FROM rate_limits WHERE rate_key = :key AND expires_at >= UTC_TIMESTAMP() LIMIT 1',
+            'SELECT attempts FROM rate_limits WHERE rate_key = :key AND expires_at >= '
+                . self::connection()->dialect()->utcNow() . ' LIMIT 1',
             ['key' => $key]
         );
 
@@ -53,14 +55,15 @@ class RateLimiter
     {
         $expiry = gmdate('Y-m-d H:i:s', time() + $decayMinutes * 60);
 
-        self::connection()->execute(
-            'INSERT INTO rate_limits (rate_key, attempts, expires_at)
-             VALUES (:key, 1, :expiry)
-             ON DUPLICATE KEY UPDATE
-                attempts = IF(expires_at < UTC_TIMESTAMP(), 1, attempts + 1),
-                expires_at = IF(expires_at < UTC_TIMESTAMP(), :expiry2, expires_at)',
-            ['key' => $key, 'expiry' => $expiry, 'expiry2' => $expiry]
-        );
+        $driver = self::connection()->driver();
+        $params = ['key' => $key, 'expiry' => $expiry];
+
+        if ($driver !== 'pgsql') {
+            // Prepares nativos: o MySQL precisa de um placeholder por ocorrencia.
+            $params['expiry2'] = $expiry;
+        }
+
+        self::connection()->execute(self::hitSql($driver), $params);
 
         if (mt_rand(1, 50) === 1) {
             self::cleanupExpired();
@@ -74,6 +77,25 @@ class RateLimiter
         return $row === null ? 1 : (int) $row['attempts'];
     }
 
+    // Upsert de hit(): uma janela expirada recomeca em 1 com o novo
+    // expires_at; senao soma 1 e mantem o expires_at da janela.
+    private static function hitSql(string $driver): string
+    {
+        if ($driver === 'pgsql') {
+            return "INSERT INTO rate_limits (rate_key, attempts, expires_at)
+             VALUES (:key, 1, :expiry)
+             ON CONFLICT (rate_key) DO UPDATE SET
+                attempts = CASE WHEN rate_limits.expires_at < (now() AT TIME ZONE 'utc') THEN 1 ELSE rate_limits.attempts + 1 END,
+                expires_at = CASE WHEN rate_limits.expires_at < (now() AT TIME ZONE 'utc') THEN EXCLUDED.expires_at ELSE rate_limits.expires_at END";
+        }
+
+        return 'INSERT INTO rate_limits (rate_key, attempts, expires_at)
+             VALUES (:key, 1, :expiry)
+             ON DUPLICATE KEY UPDATE
+                attempts = CASE WHEN expires_at < UTC_TIMESTAMP() THEN 1 ELSE attempts + 1 END,
+                expires_at = CASE WHEN expires_at < UTC_TIMESTAMP() THEN :expiry2 ELSE expires_at END';
+    }
+
     // Limpeza oportunista (~2% das chamadas de hit()) das linhas de
     // qualquer chave que ja expiraram, sem depender de cron. E manutencao,
     // nao parte da garantia de corretude do throttle: se falhar (lock wait,
@@ -82,7 +104,9 @@ class RateLimiter
     private static function cleanupExpired(): void
     {
         try {
-            self::connection()->execute('DELETE FROM rate_limits WHERE expires_at < UTC_TIMESTAMP()');
+            self::connection()->execute(
+                'DELETE FROM rate_limits WHERE expires_at < ' . self::connection()->dialect()->utcNow()
+            );
         } catch (PDOException $exception) {
             return;
         }

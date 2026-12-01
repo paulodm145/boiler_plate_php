@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Database\Database;
+use App\Repositories\Repository;
 use App\Repositories\SettingRepository;
 
 echo "\nSettingRepository\n";
@@ -10,7 +11,7 @@ echo "\nSettingRepository\n";
 function settingsFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE settings (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             setting_key VARCHAR(80) NOT NULL UNIQUE,
@@ -105,4 +106,39 @@ it('update() com smtp_encryption invalido cai pro default tls', function (): voi
     ]);
 
     assertSame('tls', $settings->all()['smtp_encryption']);
+});
+
+it('repositorio aceita o nome da conexao', function (): void {
+    $database = settingsFixture();
+    $database->execute(
+        'INSERT INTO settings (setting_key, setting_value) VALUES (:setting_key, :setting_value)',
+        ['setting_key' => 'site_name', 'setting_value' => 'Pela conexao t']
+    );
+    Database::setConnection('t', $database);
+
+    try {
+        assertSame('Pela conexao t', (new SettingRepository('t'))->all()['site_name']);
+    } finally {
+        Database::reset();
+    }
+});
+
+it('repositorio usa a conexao declarada na propriedade', function (): void {
+    $database = settingsFixture();
+    Database::setConnection('t', $database);
+
+    try {
+        $repository = new class extends Repository {
+            protected ?string $connection = 't';
+
+            public function database(): Database
+            {
+                return $this->database;
+            }
+        };
+
+        assertTrue($repository->database() === $database);
+    } finally {
+        Database::reset();
+    }
 });

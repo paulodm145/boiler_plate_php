@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Env;
 use App\Core\InstallState;
 use App\Core\Migrator;
+use App\Database\Database;
 
 echo "\nInstallState\n";
 
@@ -73,18 +74,23 @@ it('pendingCount e zero quando o banco nao responde', function (): void {
     try {
         $_ENV['DB_PORT'] = '9';
         $_ENV['DB_DATABASE'] = 'inexistente';
+        // config/database.php e lido uma vez por processo: esquece o lido antes
+        Database::reset();
 
         assertSame(0, (new InstallState($root))->pendingCount());
     } finally {
         Env::load(dirname(__DIR__, 2) . '/.env');
+        Database::reset();
     }
 });
 
 it('pendingCount devolve count correto de migrations pendentes', function (): void {
     try {
         $db = testDatabase();
-        $testDbName = testDatabaseName();
-        $_ENV['DB_DATABASE'] = $testDbName;
+        Database::reset();
+        // InstallState usa Database::shared(): registra o banco de teste como a
+        // conexao principal, seja qual for o driver da suite.
+        Database::setConnection((string) Env::get('DB_CONNECTION', 'mysql'), $db);
 
         $root = tempDir();
         mkdir($root . '/database/migrations', 0777, true);
@@ -97,10 +103,11 @@ it('pendingCount devolve count correto de migrations pendentes', function (): vo
 
         assertSame(2, (new InstallState($root))->pendingCount());
 
-        $db->connection()->exec("INSERT INTO migrations (migration) VALUES ('001_first.sql')");
+        fixtureExec($db, "INSERT INTO migrations (migration) VALUES ('001_first.sql')");
 
         assertSame(1, (new InstallState($root))->pendingCount());
     } finally {
         Env::load(dirname(__DIR__, 2) . '/.env');
+        Database::reset();
     }
 });

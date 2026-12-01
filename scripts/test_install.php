@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Autoloader;
 use App\Core\Env;
+use App\Database\Connector;
 use App\Database\Database;
 
 $rootPath = dirname(__DIR__);
@@ -127,41 +128,57 @@ function testDatabase(): Database
         exit(1);
     }
 
-    $pdo = new PDO(
-        sprintf(
-            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
-            Env::get('DB_HOST', '127.0.0.1'),
-            Env::get('DB_PORT', '3306'),
-            $name,
-            Env::get('DB_CHARSET', 'utf8mb4')
-        ),
-        Env::get('DB_USERNAME', 'root'),
-        Env::get('DB_PASSWORD', ''),
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]
-    );
+    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
+    $setting = static fn (string $test, string $fallback, string $default): string
+        => getenv($test) ?: (string) Env::get($fallback, $default);
+
+    $pdo = Connector::connect([
+        'driver' => $driver,
+        'host' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
+        'port' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
+        'database' => $name,
+        'username' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
+        'password' => $setting('TEST_DB_PASSWORD', 'DB_PASSWORD', ''),
+        'charset' => (string) Env::get('DB_CHARSET', 'utf8mb4'),
+    ]);
+
+    $database = new Database($pdo, $driver);
+    $dialect = $database->dialect();
 
     // O usuario do banco nao tem CREATE DATABASE neste ambiente, entao o schema
     // e reaproveitado e esvaziado a cada chamada.
-    $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-
-    foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
-        $pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');
+    if ($driver === 'mysql') {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
     }
 
-    $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+    foreach ($pdo->query($dialect->listTables())->fetchAll(PDO::FETCH_COLUMN) as $table) {
+        $pdo->exec($dialect->dropTable((string) $table));
+    }
 
-    return new Database($pdo);
+    if ($driver === 'mysql') {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+    }
+
+    return $database;
 }
 
+/**
+ * Executa DDL/DML de fixture escrito em MySQL, traduzindo para PostgreSQL
+ * quando o driver do teste e pgsql.
+ */
+function fixtureExec(Database $db, string $mysqlSql): void
+{
+    $sql = $db->driver() === 'pgsql' ? mysqlToPgsql($mysqlSql) : $mysqlSql;
+    $db->pdo()->exec($sql);
+}
+
+require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';
 require_once __DIR__ . '/tests/user_password_test.php';
 require_once __DIR__ . '/tests/requirements_test.php';
+require_once __DIR__ . '/tests/install_database_test.php';
 require_once __DIR__ . '/tests/router_middleware_test.php';
 require_once __DIR__ . '/tests/router_rest_test.php';
 require_once __DIR__ . '/tests/api_test.php';
@@ -169,6 +186,8 @@ require_once __DIR__ . '/tests/model_test.php';
 require_once __DIR__ . '/tests/asset_test.php';
 require_once __DIR__ . '/tests/icon_test.php';
 require_once __DIR__ . '/tests/database_test.php';
+require_once __DIR__ . '/tests/dialect_test.php';
+require_once __DIR__ . '/tests/mysql_to_pgsql_test.php';
 require_once __DIR__ . '/tests/rate_limiter_test.php';
 require_once __DIR__ . '/tests/admin_auth_throttle_test.php';
 require_once __DIR__ . '/tests/setting_repository_test.php';

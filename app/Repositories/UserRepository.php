@@ -3,27 +3,20 @@
 namespace App\Repositories;
 
 use App\Helpers\Uuid;
-use App\Database\Database;
 use App\Database\Page;
 use App\Database\Paginator;
 use App\Http\ListQuery;
 
-class UserRepository
+class UserRepository extends Repository
 {
     /** Colunas ordenaveis da listagem: chave da URL => coluna. */
     public const SORTABLE = ['name' => 'name', 'email' => 'email', 'created' => 'created_at'];
 
-    private $database;
-
-    public function __construct(?Database $database = null)
-    {
-        $this->database = $database ?: Database::shared();
-    }
-
     public function findByEmail(string $email): ?array
     {
         return $this->database->fetch(
-            'SELECT id, uuid, name, email, password FROM users WHERE email = :email LIMIT 1',
+            'SELECT id, uuid, name, email, password FROM users WHERE '
+                . $this->database->dialect()->lowerEquals('email', 'email') . ' LIMIT 1',
             ['email' => $email]
         );
     }
@@ -49,7 +42,8 @@ class UserRepository
 
         if ($list->search() !== '') {
             // Um placeholder por ocorrencia: com prepares nativos o mesmo nome nao pode repetir.
-            $sql .= ' WHERE name LIKE :q_name OR email LIKE :q_email';
+            $like = $this->database->dialect()->like();
+            $sql .= ' WHERE name ' . $like . ' :q_name OR email ' . $like . ' :q_email';
             $params = ['q_name' => '%' . $list->search() . '%', 'q_email' => '%' . $list->search() . '%'];
         }
 
@@ -97,7 +91,7 @@ class UserRepository
         }
 
         $this->database->execute(
-            'UPDATE users SET name = :name, email = :email' . $passwordSql . ' WHERE id = :id',
+            'UPDATE users SET name = :name, email = :email' . $passwordSql . ', updated_at = CURRENT_TIMESTAMP WHERE id = :id',
             $params
         );
     }
@@ -110,7 +104,7 @@ class UserRepository
     public function updatePassword(int $id, string $plainPassword): void
     {
         $this->database->execute(
-            'UPDATE users SET password = :password WHERE id = :id',
+            'UPDATE users SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
             ['password' => password_hash($plainPassword, PASSWORD_DEFAULT), 'id' => $id]
         );
     }
@@ -129,7 +123,7 @@ class UserRepository
 
         if (strlen($hash) === 32 && hash_equals($hash, md5($plain))) {
             $this->database->execute(
-                'UPDATE users SET password = :password WHERE id = :id',
+                'UPDATE users SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
                 [
                     'password' => password_hash($plain, PASSWORD_DEFAULT),
                     'id' => (int) $user['id'],

@@ -121,3 +121,90 @@ it('run para na primeira migration com erro de SQL, sem lancar excecao', functio
     assertTrue(is_string($results[1]['error']) && $results[1]['error'] !== '');
     assertSame(['002_ruim.sql', '003_c.sql'], $migrator->pending(), '002 e 003 continuam pendentes apos o erro');
 });
+
+function otherDriver(string $driver): string
+{
+    return $driver === 'pgsql' ? 'mysql' : 'pgsql';
+}
+
+function tableNames(\App\Database\Database $database): array
+{
+    return $database->pdo()->query($database->dialect()->listTables())->fetchAll(PDO::FETCH_COLUMN);
+}
+
+it('par .mysql.sql/.pgsql.sql aparece uma vez com o nome logico', function (): void {
+    $dir = migrationsFixture([
+        '001_a.mysql.sql' => 'CREATE TABLE a (id INT);',
+        '001_a.pgsql.sql' => 'CREATE TABLE a (id INT);',
+    ]);
+
+    assertSame(['001_a.sql'], (new Migrator(testDatabase(), $dir))->pending());
+});
+
+it('runOne roda o arquivo do driver da conexao', function (): void {
+    $database = testDatabase();
+    $d = $database->driver();
+    $dir = migrationsFixture([
+        "001_a.{$d}.sql" => 'CREATE TABLE from_driver (id INT);',
+        '001_a.' . otherDriver($d) . '.sql' => 'CREATE TABLE from_other (id INT);',
+    ]);
+
+    $result = (new Migrator($database, $dir))->runOne('001_a.sql');
+
+    assertSame('executed', $result['status']);
+    assertSame('001_a.sql', $result['migration']);
+    $tables = tableNames($database);
+    assertTrue(in_array('from_driver', $tables, true), 'from_driver deveria existir');
+    assertTrue(!in_array('from_other', $tables, true), 'from_other nao deveria existir');
+});
+
+it('arquivo do driver vence o .sql comum', function (): void {
+    $database = testDatabase();
+    $d = $database->driver();
+    $dir = migrationsFixture([
+        '001_a.sql' => 'CREATE TABLE from_common (id INT);',
+        "001_a.{$d}.sql" => 'CREATE TABLE from_driver (id INT);',
+    ]);
+
+    $migrator = new Migrator($database, $dir);
+    assertSame(['001_a.sql'], $migrator->pending());
+    assertSame('executed', $migrator->runOne('001_a.sql')['status']);
+
+    $tables = tableNames($database);
+    assertTrue(in_array('from_driver', $tables, true), 'from_driver deveria existir');
+    assertTrue(!in_array('from_common', $tables, true), 'from_common nao deveria existir');
+});
+
+it('migration ja registrada com o nome antigo nao volta como pendente', function (): void {
+    $database = testDatabase();
+    $d = $database->driver();
+    $dir = migrationsFixture(["001_a.{$d}.sql" => 'CREATE TABLE a (id INT);']);
+
+    $migrator = new Migrator($database, $dir);
+    $migrator->pending();
+    $database->execute('INSERT INTO migrations (migration) VALUES (:migration)', ['migration' => '001_a.sql']);
+
+    assertSame([], $migrator->pending());
+});
+
+it('migration so do outro driver nao fica pendente', function (): void {
+    $database = testDatabase();
+    $dir = migrationsFixture(['002_b.' . otherDriver($database->driver()) . '.sql' => 'CREATE TABLE b (id INT);']);
+
+    $migrator = new Migrator($database, $dir);
+
+    assertSame([], $migrator->pending());
+    assertSame(true, $migrator->runNextPending()['done']);
+});
+
+it('runOne recusa nome com sufixo de driver', function (): void {
+    $dir = migrationsFixture([
+        '001_a.mysql.sql' => 'CREATE TABLE a (id INT);',
+        '001_a.pgsql.sql' => 'CREATE TABLE a (id INT);',
+    ]);
+
+    $migrator = new Migrator(testDatabase(), $dir);
+
+    assertSame('error', $migrator->runOne('001_a.mysql.sql')['status']);
+    assertSame('error', $migrator->runOne('001_a.pgsql.sql')['status']);
+});

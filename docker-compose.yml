@@ -48,9 +48,34 @@ services:
     networks:
       - prb_admin_php
 
+  # Opcional: docker compose --profile pgsql up -d
+  pgsql:
+    image: postgres:16
+    profiles: ["pgsql"]
+    container_name: prb_admin_php_pgsql
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5434:5432"
+    volumes:
+      - prb_admin_php_pgsql_data:/var/lib/postgresql/data
+      - ./docker/pgsql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - prb_admin_php
+
 volumes:
   prb_admin_php_mysql_data:
     name: prb_admin_php_mysql_data
+  prb_admin_php_pgsql_data:
+    name: prb_admin_php_pgsql_data
 
 networks:
   prb_admin_php:

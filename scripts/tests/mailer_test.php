@@ -14,7 +14,7 @@ echo "\nSmtpConfig / SmtpTransport\n";
 function settingsFixtureForMailer(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE settings (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             setting_key VARCHAR(80) NOT NULL UNIQUE,

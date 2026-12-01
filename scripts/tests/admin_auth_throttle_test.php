@@ -16,7 +16,7 @@ echo "\nAdminAuthController::login() throttle\n";
 function controllerWithTestUsersAndThrottle(): array
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,
@@ -27,7 +27,7 @@ function controllerWithTestUsersAndThrottle(): array
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE rate_limits (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             rate_key VARCHAR(191) NOT NULL UNIQUE,

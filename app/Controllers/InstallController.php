@@ -8,10 +8,11 @@ use App\Core\InstallState;
 use App\Core\Migrator;
 use App\Core\Requirements;
 use App\Core\View;
+use App\Database\Connector;
 use App\Database\Database;
+use App\Database\Drivers;
 use App\Repositories\UserRepository;
 use App\Validation\Validator;
-use PDO;
 use PDOException;
 
 class InstallController
@@ -71,7 +72,7 @@ class InstallController
             return;
         }
 
-        $error = $this->connectionError($this->postedValues());
+        $error = self::databaseError(self::databaseValues($_POST));
 
         echo json_encode($error === null
             ? ['ok' => true, 'message' => 'Conexao estabelecida com sucesso.']
@@ -84,8 +85,8 @@ class InstallController
             return;
         }
 
-        $values = $this->postedValues();
-        $error = $this->connectionError($values);
+        $values = self::databaseValues($_POST);
+        $error = self::databaseError($values);
 
         if ($error !== null) {
             $this->renderDatabase($values, $error);
@@ -136,7 +137,7 @@ class InstallController
 
         $stored = (new EnvWriter($this->rootPath . '/.env'))->read();
 
-        foreach (['DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME'] as $key) {
+        foreach (['DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME'] as $key) {
             if (($stored[$key] ?? null) !== ($values[$key] ?? null)) {
                 $this->renderDatabase(
                     $values,
@@ -317,6 +318,8 @@ class InstallController
     private function finishDatabaseStep(): void
     {
         Env::load($this->rootPath . '/.env');
+        // A conexao e a config lidas antes do .env novo ficariam no banco antigo.
+        Database::reset();
         $_SESSION['install']['db_ok'] = true;
         $this->redirect('/install/migrate');
     }
@@ -336,6 +339,7 @@ class InstallController
         $defaults = [
             'APP_NAME' => 'App Boilerplate',
             'APP_URL' => $this->guessUrl(),
+            'DB_CONNECTION' => 'mysql',
             'DB_HOST' => 'localhost',
             'DB_PORT' => '3306',
             'DB_DATABASE' => '',
@@ -346,52 +350,65 @@ class InstallController
         return array_merge($defaults, $_SESSION['install']['env'] ?? []);
     }
 
-    private function postedValues(): array
-    {
-        $values = [];
-
-        foreach (['APP_NAME', 'APP_URL', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $key) {
-            $values[$key] = trim((string) ($_POST[$key] ?? ''));
-        }
-
-        return $values;
-    }
-
     private function envPayload(array $values): array
     {
-        return [
+        $payload = [
             'APP_NAME' => $values['APP_NAME'],
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
             'APP_URL' => rtrim($values['APP_URL'], '/'),
-            'DB_CONNECTION' => 'mysql',
+            'DB_CONNECTION' => $values['DB_CONNECTION'],
             'DB_HOST' => $values['DB_HOST'],
             'DB_PORT' => $values['DB_PORT'],
             'DB_DATABASE' => $values['DB_DATABASE'],
             'DB_USERNAME' => $values['DB_USERNAME'],
             'DB_PASSWORD' => $values['DB_PASSWORD'],
-            'DB_CHARSET' => 'utf8mb4',
         ];
+
+        if ($values['DB_CONNECTION'] === 'mysql') {
+            $payload['DB_CHARSET'] = 'utf8mb4';
+        }
+
+        return $payload;
     }
 
-    private function connectionError(array $values): ?string
+    /**
+     * Campos do passo do banco vindos do formulario, com trim. O driver vem
+     * como foi enviado; quem valida e databaseError().
+     */
+    public static function databaseValues(array $posted): array
     {
-        if (!ctype_digit($values['DB_PORT'])) {
+        $values = [];
+
+        foreach (['APP_NAME', 'APP_URL', 'DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $key) {
+            $values[$key] = trim((string) ($posted[$key] ?? ''));
+        }
+
+        return $values;
+    }
+
+    /** Mensagem do primeiro problema (driver, porta ou conexao), ou null se conectou. */
+    public static function databaseError(array $values): ?string
+    {
+        if (!Drivers::isSupported((string) ($values['DB_CONNECTION'] ?? ''))) {
+            return 'Escolha o tipo de banco: MySQL ou PostgreSQL.';
+        }
+
+        if (!ctype_digit((string) ($values['DB_PORT'] ?? ''))) {
             return 'A porta do banco de dados deve conter apenas digitos.';
         }
 
         try {
-            new PDO(
-                sprintf(
-                    'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-                    $values['DB_HOST'],
-                    $values['DB_PORT'],
-                    $values['DB_DATABASE']
-                ),
-                $values['DB_USERNAME'],
-                $values['DB_PASSWORD'],
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
+            Connector::connect([
+                // Mesmo search_path default que config/database.php usara no app.
+                'schema' => $values['DB_CONNECTION'] === 'pgsql' ? 'public' : null,
+                'driver' => $values['DB_CONNECTION'],
+                'host' => $values['DB_HOST'] ?? '',
+                'port' => $values['DB_PORT'],
+                'database' => $values['DB_DATABASE'] ?? '',
+                'username' => $values['DB_USERNAME'] ?? '',
+                'password' => $values['DB_PASSWORD'] ?? '',
+            ]);
 
             return null;
         } catch (PDOException $exception) {

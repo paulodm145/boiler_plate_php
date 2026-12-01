@@ -24,10 +24,15 @@ class TableLess extends Model
 {
 }
 
+class ExtraWidget extends Widget
+{
+    protected ?string $connection = 'extra';
+}
+
 function widgetFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE widgets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid VARCHAR(36) NULL,
@@ -325,7 +330,7 @@ class Tag extends Model
 function authorBookFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE authors (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
@@ -333,7 +338,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE books (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             author_id INT UNSIGNED NOT NULL,
@@ -342,7 +347,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE covers (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             book_id INT UNSIGNED NOT NULL,
@@ -351,7 +356,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE tags (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
@@ -359,7 +364,7 @@ function authorBookFixture(): Database
             updated_at DATETIME NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE author_tag (
             author_id INT UNSIGNED NOT NULL,
             tag_id INT UNSIGNED NOT NULL
@@ -442,7 +447,7 @@ use App\Models\User;
 function realUsersFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE users (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL UNIQUE,
@@ -495,4 +500,47 @@ it('App\\Models\\User gera o uuid automaticamente e permite buscar por ele', fun
 
     assertTrue(is_string($user->uuid) && strlen($user->uuid) === 36);
     assertSame($user->id, User::findByUuid($user->uuid)->id);
+});
+
+it('model usa a conexao declarada em $connection', function (): void {
+    $db = widgetFixture();
+    Model::forgetConnection();
+    Database::setConnection('extra', $db);
+
+    try {
+        assertTrue(ExtraWidget::connection() === $db);
+    } finally {
+        Database::reset();
+        Model::forgetConnection();
+    }
+});
+
+it('model sem $connection usa a default', function (): void {
+    $db = widgetFixture();
+    Model::forgetConnection();
+    Database::useConfig(['default' => 'padrao', 'connections' => ['padrao' => ['driver' => $db->driver()]]]);
+    Database::setConnection('padrao', $db);
+
+    try {
+        assertTrue(Widget::connection() === $db);
+    } finally {
+        Database::useConfig(null);
+        Database::reset();
+        Model::forgetConnection();
+    }
+});
+
+it('where LIKE ignora maiusculas nos dois bancos', function (): void {
+    widgetFixture();
+    Widget::create(['name' => 'Caneta Azul']);
+    Widget::create(['name' => 'Lapis']);
+
+    assertSame(1, Widget::query()->where('name', 'LIKE', 'caneta%')->count());
+});
+
+it('create devolve o id inteiro', function (): void {
+    widgetFixture();
+    $widget = Widget::create(['name' => 'Caixa']);
+
+    assertTrue(is_int($widget->id) && $widget->id > 0);
 });

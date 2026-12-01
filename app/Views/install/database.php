@@ -1,19 +1,22 @@
 <?php
 
+use App\Database\Drivers;
+
 /** @var array $values */
 /** @var string|null $error */
 
 $field = function (string $key) use ($values): string {
-    return htmlspecialchars((string) ($values[$key] ?? ''), ENT_QUOTES, 'UTF-8');
+    return e((string) ($values[$key] ?? ''));
 };
+$selectedDriver = (string) ($values['DB_CONNECTION'] ?? 'mysql');
 
 ob_start();
 ?>
 <h2>Banco de dados</h2>
-<p>Informe os dados do banco MySQL. Ele precisa existir — o instalador cria as tabelas, nao o banco.</p>
+<p>Informe os dados do banco MySQL ou PostgreSQL. Ele precisa existir — o instalador cria as tabelas, nao o banco.</p>
 
 <?php if ($error !== null): ?>
-    <p class="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+    <p class="alert"><?= e($error) ?></p>
 <?php endif; ?>
 
 <form method="post" action="/install/database" id="db-form">
@@ -25,6 +28,14 @@ ob_start();
     <div class="field">
         <label for="APP_NAME">Nome do site</label>
         <input type="text" id="APP_NAME" name="APP_NAME" value="<?= $field('APP_NAME') ?>" required>
+    </div>
+    <div class="field">
+        <label for="DB_CONNECTION">Tipo de banco</label>
+        <select id="DB_CONNECTION" name="DB_CONNECTION" required>
+            <?php foreach (Drivers::SUPPORTED as $driver => $info): ?>
+                <option value="<?= e($driver) ?>" data-default-port="<?= e($info['port']) ?>"<?= $driver === $selectedDriver ? ' selected' : '' ?>><?= e($info['label']) ?></option>
+            <?php endforeach; ?>
+        </select>
     </div>
     <div class="grid-2">
         <div class="field">
@@ -64,6 +75,25 @@ ob_start();
     var form = document.getElementById('db-form');
     var button = document.getElementById('db-test');
     var feedback = document.getElementById('db-feedback');
+    var driver = document.getElementById('DB_CONNECTION');
+    var port = document.getElementById('DB_PORT');
+
+    function defaultPort() {
+        return driver.options[driver.selectedIndex].getAttribute('data-default-port');
+    }
+
+    // Troca a porta pelo padrao do novo driver so se ainda estava no padrao do anterior.
+    var previousPort = defaultPort();
+
+    driver.addEventListener('change', function () {
+        var nextPort = defaultPort();
+
+        if (port.value.trim() === previousPort) {
+            port.value = nextPort;
+        }
+
+        previousPort = nextPort;
+    });
 
     button.addEventListener('click', function () {
         button.disabled = true;

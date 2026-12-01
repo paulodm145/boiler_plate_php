@@ -15,7 +15,7 @@ function validatorDb(): \App\Database\Database
 {
     $db = testDatabase();
     $db->execute('DROP TABLE IF EXISTS test_users');
-    $db->execute('CREATE TABLE test_users (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(180))');
+    fixtureExec($db, 'CREATE TABLE test_users (id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(180))');
     $db->execute("INSERT INTO test_users (email) VALUES ('ana@exemplo.com'), ('bia@exemplo.com')");
 
     return $db;
@@ -122,6 +122,38 @@ it('unique com nome de tabela invalido lanca excecao', function (): void {
 
     assertThrows(function () use ($db): void {
         v(['email' => 'x@y.com'], ['email' => 'unique:users;drop,email'])->setDatabase($db)->passes();
+    });
+});
+
+it('unique com conexao nomeada consulta essa conexao', function (): void {
+    $db = validatorDb();
+    \App\Database\Database::setConnection('legado', $db);
+
+    try {
+        assertTrue(v(['email' => 'ana@exemplo.com'], ['email' => 'unique:legado.test_users,email'])->fails());
+        assertTrue(v(['email' => 'nova@exemplo.com'], ['email' => 'unique:legado.test_users,email'])->passes());
+    } finally {
+        \App\Database\Database::reset();
+    }
+});
+
+it('unique ignora maiusculas', function (): void {
+    $db = validatorDb();
+
+    assertTrue(v(['email' => 'ANA@exemplo.com'], ['email' => 'unique:test_users,email'])->setDatabase($db)->fails());
+});
+
+it('exists ignora maiusculas', function (): void {
+    $db = validatorDb();
+
+    assertTrue(v(['email' => 'Bia@Exemplo.com'], ['email' => 'exists:test_users,email'])->setDatabase($db)->passes());
+});
+
+it('conexao invalida no prefixo e recusada', function (): void {
+    $db = validatorDb();
+
+    assertThrows(function () use ($db): void {
+        v(['email' => 'x@y.com'], ['email' => 'unique:leg-ado.test_users,email'])->setDatabase($db)->passes();
     });
 });
 

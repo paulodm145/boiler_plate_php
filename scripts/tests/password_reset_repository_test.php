@@ -10,7 +10,7 @@ echo "\nPasswordResetRepository\n";
 function passwordResetsFixture(): Database
 {
     $database = testDatabase();
-    $database->connection()->exec(
+    fixtureExec($database,
         'CREATE TABLE password_resets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             email VARCHAR(180) NOT NULL UNIQUE,

@@ -6,6 +6,7 @@ use App\Database\Database;
 use App\Helpers\Uuid;
 use DateTime;
 use DateTimeZone;
+use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 
@@ -27,7 +28,10 @@ abstract class Model
     private $relations = [];
     private $exists = false;
 
-    private static $connection;
+    // Nome da conexao em config/database.php; null = a conexao padrao.
+    protected ?string $connection = null;
+
+    private static ?Database $forcedConnection = null;
 
     public function __construct(array $attributes = [])
     {
@@ -36,16 +40,24 @@ abstract class Model
 
     public static function setConnection(Database $database): void
     {
-        self::$connection = $database;
+        self::$forcedConnection = $database;
+    }
+
+    public static function forgetConnection(): void
+    {
+        self::$forcedConnection = null;
     }
 
     public static function connection(): Database
     {
-        if (self::$connection === null) {
-            self::$connection = Database::shared();
+        if (self::$forcedConnection !== null) {
+            return self::$forcedConnection;
         }
 
-        return self::$connection;
+        // getDefaultProperties() funciona mesmo em Model abstrato.
+        $name = (new ReflectionClass(static::class))->getDefaultProperties()['connection'] ?? null;
+
+        return Database::connection($name);
     }
 
     public static function hydrate(array $row): self
