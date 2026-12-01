@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Helpers\Uuid;
 use App\Database\Database;
+use App\Http\ListQuery;
 use App\Repositories\UserRepository;
 
 echo "\nUserRepository\n";
@@ -152,4 +153,21 @@ it('updatePassword troca o hash da senha', function (): void {
     $updated = $users->findByEmail('ana@exemplo.com');
     assertTrue($users->verifyPassword('senhaNova456', $updated));
     assertFalse($users->verifyPassword('segredo123', $updated));
+});
+
+it('findByEmail ignora maiusculas', function (): void {
+    $users = new UserRepository(usersFixture());
+    $users->create(['name' => 'Ana', 'email' => 'ana@x.com', 'password' => 'segredo123']);
+
+    assertSame('ana@x.com', $users->findByEmail('Ana@X.com')['email'] ?? null);
+});
+
+it('paginate busca sem diferenciar maiusculas', function (): void {
+    $users = new UserRepository(usersFixture());
+    $users->create(['name' => 'Ana Souza', 'email' => 'souza@exemplo.com', 'password' => 'segredo123']);
+    $users->create(['name' => 'Bia', 'email' => 'bia@exemplo.com', 'password' => 'segredo123']);
+
+    $page = $users->paginate(ListQuery::fromRequest(UserRepository::SORTABLE, 'name', 'asc', 25, ['q' => 'ana']));
+
+    assertSame(1, $page->total);
 });
