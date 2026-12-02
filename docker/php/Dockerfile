@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         postgresql-client \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" pdo pdo_mysql pdo_pgsql mysqli mbstring dom zip opcache gd \
+    && docker-php-ext-install -j"$(nproc)" pdo pdo_mysql pdo_pgsql mysqli mbstring dom zip opcache gd pcntl \
     && a2enmod rewrite headers \
     && groupmod -g "${PGID}" www-data \
     && usermod -u "${PUID}" -g "${PGID}" www-data

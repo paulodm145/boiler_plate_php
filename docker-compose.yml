@@ -24,6 +24,28 @@ services:
     networks:
       - prb_admin_php
 
+  # Worker da fila (mesma imagem e codigo do app). Depois de mudar codigo de
+  # job: docker compose exec app php scripts/queue-restart.php
+  worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      args:
+        PUID: "1000"
+        PGID: "1000"
+    container_name: prb_admin_php_worker
+    restart: unless-stopped
+    user: www-data
+    command: php scripts/queue-work.php --queue=default --sleep=3 --max-time=3600
+    volumes:
+      - ./:/var/www/html
+      - ./.env.docker:/var/www/html/.env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - prb_admin_php
+
   db:
     image: mysql:8.0
     container_name: prb_admin_php_db

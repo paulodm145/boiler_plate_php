@@ -225,6 +225,7 @@ require_once __DIR__ . '/tests/contracts/cache_store_contract.php';
 require_once __DIR__ . '/tests/cache_test.php';
 require_once __DIR__ . '/tests/contracts/queue_driver_contract.php';
 require_once __DIR__ . '/tests/queue_test.php';
+require_once __DIR__ . '/tests/queue_worker_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';
