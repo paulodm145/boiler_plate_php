@@ -20,7 +20,7 @@ RewriteRule ^(app|config|database|scripts|storage|lib|docs|docker)/ - [F,L]
 # nada fora de public/ deve ser servido direto: arquivos ocultos, codigo e
 # documentacao da raiz.
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
-RewriteRule ^(routes\.php|.*\.(md|yml|yaml|sql|sh|lock|example|docker))$ - [F,L]
+RewriteRule ^(routes\.php|schedule\.php|.*\.(md|yml|yaml|sql|sh|lock|example|docker))$ - [F,L]
 
 RewriteCond %{REQUEST_URI} !^/public/
 RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} -f [OR]

@@ -46,6 +46,27 @@ services:
     networks:
       - prb_admin_php
 
+  # Agendador do dev: roda scripts/schedule-run.php a cada minuto. Em producao, use o cron.
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      args:
+        PUID: "1000"
+        PGID: "1000"
+    container_name: prb_admin_php_scheduler
+    restart: unless-stopped
+    user: www-data
+    command: php scripts/schedule-work.php
+    volumes:
+      - ./:/var/www/html
+      - ./.env.docker:/var/www/html/.env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - prb_admin_php
+
   db:
     image: mysql:8.0
     container_name: prb_admin_php_db

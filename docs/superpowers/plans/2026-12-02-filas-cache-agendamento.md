@@ -223,13 +223,13 @@ O driver tenta as filas na ordem recebida (prioridade).
 - `ScheduledTask`: `everyMinute()`, `everyFiveMinutes()`, `everyFifteenMinutes()`, `hourly()`, `hourlyAt(int $minute)`, `daily()`, `dailyAt(string $time)`, `weekly()`, `monthly()`, `cron(string $expr)`, `allowOverlapping()`, `name(): string`, `expression(): string`
 - `ScheduleRunner::runDue(Schedule $schedule, DateTimeImmutable $at): array<string, string>` (nome → `ran`, `skipped_overlap`, `failed`)
 
-- [ ] **Step 1: Write the failing tests:** `CronExpression` com `*`, `*/15`, `1-5`, `1,15,30`, `0 7 * * 1` (segunda às 7h), dia do mês e dia da semana juntos (regra do cron: basta um dos dois quando ambos são restritos), expressão com 6 campos lança erro; `nextRunAfter` cruzando virada de mês; `dailyAt('03:10')` vira `10 3 * * *`; `runDue` roda só as tarefas devidas; tarefa que lança não impede as seguintes e devolve `failed`; tarefa com o lock já ocupado por outra conexão devolve `skipped_overlap`; `Schedule::job` enfileira em vez de executar; duas tarefas com o mesmo nome lançam erro ao registrar.
-- [ ] **Step 2: Run e ver falhar.**
-- [ ] **Step 3: Implement.** `runDue` usa `Lock::attempt('schedule:' . $name, ...)` salvo `allowOverlapping()`. Erros vão para `Logger::error` com o nome da tarefa.
-- [ ] **Step 4: Write `schedule.php`** com as tarefas do core: `cache:prune` (hourly), `queue:prune-failed` (dailyAt 03:10, 30 dias), `uploads:stale` (everyFifteenMinutes). Scripts: `schedule-run.php` (um minuto, horário truncado no minuto), `schedule-work.php` (loop alinhado ao início de cada minuto, com sinais como o worker), `schedule-list.php` (nome, expressão, próxima execução).
-- [ ] **Step 5: Compose:** serviço `scheduler` com `command: php scripts/schedule-work.php`.
-- [ ] **Step 6: Run nos dois bancos, tudo verde.**
-- [ ] **Step 7: Commit** `feat(scheduling): adicionar agendador com cron e trava contra sobreposicao`.
+- [x] **Step 1: Write the failing tests:** `CronExpression` com `*`, `*/15`, `1-5`, `1,15,30`, `0 7 * * 1` (segunda às 7h), dia do mês e dia da semana juntos (regra do cron: basta um dos dois quando ambos são restritos), expressão com 6 campos lança erro; `nextRunAfter` cruzando virada de mês; `dailyAt('03:10')` vira `10 3 * * *`; `runDue` roda só as tarefas devidas; tarefa que lança não impede as seguintes e devolve `failed`; tarefa com o lock já ocupado por outra conexão devolve `skipped_overlap`; `Schedule::job` enfileira em vez de executar; duas tarefas com o mesmo nome lançam erro ao registrar.
+- [x] **Step 2: Run e ver falhar.**
+- [x] **Step 3: Implement.** `runDue` usa `Lock::attempt('schedule:' . $name, ...)` salvo `allowOverlapping()`. Erros vão para `Logger::error` com o nome da tarefa.
+- [x] **Step 4: Write `schedule.php`** com as tarefas do core: `cache:prune` (hourly), `queue:prune-failed` (dailyAt 03:10, 30 dias), `uploads:stale` (everyFifteenMinutes). Scripts: `schedule-run.php` (um minuto, horário truncado no minuto), `schedule-work.php` (loop alinhado ao início de cada minuto, com sinais como o worker), `schedule-list.php` (nome, expressão, próxima execução).
+- [x] **Step 5: Compose:** serviço `scheduler` com `command: php scripts/schedule-work.php`.
+- [x] **Step 6: Run nos dois bancos, tudo verde.**
+- [x] **Step 7: Commit** `feat(scheduling): adicionar agendador com cron e trava contra sobreposicao`.
 
 ### Task 6: `Mailer::queue()`
 
