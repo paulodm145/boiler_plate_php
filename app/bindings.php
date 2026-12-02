@@ -1,5 +1,6 @@
 <?php
 
+use App\Cache\CacheManager;
 use App\Core\Container;
 use App\Lock\LockManager;
 
@@ -23,4 +24,5 @@ use App\Lock\LockManager;
 return function (Container $container): void {
     // Uma instancia por processo: o provider guarda os locks segurados por esta conexao.
     $container->singleton(LockManager::class);
+    $container->singleton(CacheManager::class);
 };

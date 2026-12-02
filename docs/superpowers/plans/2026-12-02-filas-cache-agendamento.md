@@ -116,12 +116,12 @@ CREATE TABLE cache (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-- [ ] **Step 1: Write the failing tests:** `put/get` com array aninhado, int, bool e `null`; `get` de chave expirada devolve o default (gravar `expires_at` no passado direto no banco); `put` com objeto lança `InvalidArgumentException` e não grava; `add` em chave existente devolve `false`, em chave expirada devolve `true` e sobrescreve; `increment` em chave inexistente devolve `1`, depois `3` com `by: 2`; `remember` chama o callback uma vez só; `pull` apaga; `pruneExpired` apaga só as vencidas e devolve a quantidade; `CACHE_PREFIX` aplicado na chave gravada; no Postgres, `SELECT relpersistence FROM pg_class WHERE relname = 'cache'` devolve `u`.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migrations e `runMigrationFixture()`.**
-- [ ] **Step 4: Implement.** Encode com `json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)` depois de checar recursivamente que não há objeto. `add`/`increment` com SQL do driver tratando linha expirada como inexistente (`CASE WHEN expires_at IS NOT NULL AND expires_at <= agora THEN ...`). No MySQL, `add` usa `INSERT ... ON DUPLICATE KEY UPDATE` com a troca só quando expirado e confere `rowCount()` (1 inseriu, 2 trocou a expirada, 0 existia).
-- [ ] **Step 5: Run nos dois bancos, tudo verde. Testar a migration numa instalação existente** (`php scripts/migrate.php` com 001 a 005 já registradas: só a 006 roda).
-- [ ] **Step 6: Commit** `feat(cache): adicionar cache em tabela UNLOGGED no Postgres e InnoDB no MySQL`.
+- [x] **Step 1: Write the failing tests:** `put/get` com array aninhado, int, bool e `null`; `get` de chave expirada devolve o default (gravar `expires_at` no passado direto no banco); `put` com objeto lança `InvalidArgumentException` e não grava; `add` em chave existente devolve `false`, em chave expirada devolve `true` e sobrescreve; `increment` em chave inexistente devolve `1`, depois `3` com `by: 2`; `remember` chama o callback uma vez só; `pull` apaga; `pruneExpired` apaga só as vencidas e devolve a quantidade; `CACHE_PREFIX` aplicado na chave gravada; no Postgres, `SELECT relpersistence FROM pg_class WHERE relname = 'cache'` devolve `u`.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migrations e `runMigrationFixture()`.**
+- [x] **Step 4: Implement.** Encode com `json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)` depois de checar recursivamente que não há objeto. `add`/`increment` com SQL do driver tratando linha expirada como inexistente (`CASE WHEN expires_at IS NOT NULL AND expires_at <= agora THEN ...`). No MySQL, `add` usa `INSERT ... ON DUPLICATE KEY UPDATE` com a troca só quando expirado e confere `rowCount()` (1 inseriu, 2 trocou a expirada, 0 existia).
+- [x] **Step 5: Run nos dois bancos, tudo verde. Testar a migration numa instalação existente** (`php scripts/migrate.php` com 001 a 005 já registradas: só a 006 roda).
+- [x] **Step 6: Commit** `feat(cache): adicionar cache em tabela UNLOGGED no Postgres e InnoDB no MySQL`.
 
 ### Task 3: `App\Queue` (migrations 007 e 008)
 

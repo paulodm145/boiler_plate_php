@@ -202,12 +202,27 @@ function fixtureExec(Database $db, string $mysqlSql): void
     $db->pdo()->exec($sql);
 }
 
+/**
+ * Executa uma migration real (pelo nome logico, ex. 006_create_cache_table.sql)
+ * no arquivo do driver da conexao, para fixtures cujo DDL e justamente o que
+ * muda entre os bancos (UNLOGGED, trigger, indice parcial).
+ */
+function runMigrationFixture(Database $db, string $logicalName): void
+{
+    $dir = dirname(__DIR__) . '/database/migrations/';
+    $base = substr($logicalName, 0, -4);
+    $path = is_file($dir . $base . '.' . $db->driver() . '.sql') ? $dir . $base . '.' . $db->driver() . '.sql' : $dir . $logicalName;
+    $db->pdo()->exec((string) file_get_contents($path));
+}
+
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/config_test.php';
 require_once __DIR__ . '/tests/env_usage_test.php';
 require_once __DIR__ . '/tests/container_test.php';
 require_once __DIR__ . '/tests/contracts/lock_provider_contract.php';
 require_once __DIR__ . '/tests/lock_test.php';
+require_once __DIR__ . '/tests/contracts/cache_store_contract.php';
+require_once __DIR__ . '/tests/cache_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';
