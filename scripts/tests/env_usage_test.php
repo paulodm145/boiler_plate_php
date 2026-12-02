@@ -6,7 +6,7 @@ echo "\nRegra: .env so em config/\n";
 
 it('Env::get so aparece em config/*.php (o resto usa config())', function (): void {
     $root = dirname(__DIR__, 2);
-    $files = [$root . '/routes.php', $root . '/app/bindings.php'];
+    $files = [$root . '/routes.php', $root . '/schedule.php', $root . '/app/bindings.php'];
     $directories = [$root . '/app', $root . '/public'];
 
     foreach ($directories as $directory) {

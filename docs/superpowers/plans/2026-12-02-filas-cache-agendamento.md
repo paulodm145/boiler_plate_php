@@ -73,17 +73,17 @@ docker compose exec -e TEST_DB_CONNECTION=pgsql -e TEST_DB_HOST=pgsql -e TEST_DB
 - `LockProvider::acquire(string $name, int $ttlSeconds): ?string` (token), `LockProvider::release(string $name, string $token): bool`; Adapters `PostgresLockProvider` e `MySqlLockProvider` recebem a `Database` no construtor e ignoram o TTL
 - Nome normalizado: Postgres `hashtextextended(:name, 0)`; MySQL `strlen > 64` vira `'lock:' . sha1($name)`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `it('acquire devolve lock e segunda conexao nao consegue o mesmo nome')`: duas instâncias de `Database` (duas conexões reais com a config de teste); `Lock::setConnection($a)` adquire; com `$b`, `acquire` do mesmo nome devolve `null`.
   - `it('release libera para outra conexao')`.
   - `it('attempt libera mesmo quando o callback lanca')`: callback lança `RuntimeException`; a exceção sobe e um novo `acquire` funciona.
   - `it('attempt devolve false sem rodar o callback quando ocupado')`.
   - `it('nome longo funciona no mysql')`: nome com 120 caracteres.
-- [ ] **Step 2: Run nos dois bancos e ver falhar** (`Class "App\Lock\Lock" not found`).
-- [ ] **Step 3: Implement.** `attempt` usa `try/finally`. `release` de lock já liberado não faz nada.
-- [ ] **Step 4: Criar `scripts/bootstrap.php`** e trocar o topo de `scripts/migrate.php` por `require __DIR__ . '/bootstrap.php';`. Conferir que `php scripts/migrate.php` continua igual.
-- [ ] **Step 5: Run nos dois bancos, tudo verde.**
-- [ ] **Step 6: Commit** `feat(lock): adicionar locks por sessao no Postgres e no MySQL`.
+- [x] **Step 2: Run nos dois bancos e ver falhar** (`Class "App\Lock\Lock" not found`).
+- [x] **Step 3: Implement.** `attempt` usa `try/finally`. `release` de lock já liberado não faz nada.
+- [x] **Step 4: Criar `scripts/bootstrap.php`** e trocar o topo de `scripts/migrate.php` por `require __DIR__ . '/bootstrap.php';`. Conferir que `php scripts/migrate.php` continua igual.
+- [x] **Step 5: Run nos dois bancos, tudo verde.**
+- [x] **Step 6: Commit** `feat(lock): adicionar locks por sessao no Postgres e no MySQL`.
 
 ### Task 2: `App\Cache` (migration 006)
 
@@ -116,12 +116,12 @@ CREATE TABLE cache (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-- [ ] **Step 1: Write the failing tests:** `put/get` com array aninhado, int, bool e `null`; `get` de chave expirada devolve o default (gravar `expires_at` no passado direto no banco); `put` com objeto lança `InvalidArgumentException` e não grava; `add` em chave existente devolve `false`, em chave expirada devolve `true` e sobrescreve; `increment` em chave inexistente devolve `1`, depois `3` com `by: 2`; `remember` chama o callback uma vez só; `pull` apaga; `pruneExpired` apaga só as vencidas e devolve a quantidade; `CACHE_PREFIX` aplicado na chave gravada; no Postgres, `SELECT relpersistence FROM pg_class WHERE relname = 'cache'` devolve `u`.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migrations e `runMigrationFixture()`.**
-- [ ] **Step 4: Implement.** Encode com `json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)` depois de checar recursivamente que não há objeto. `add`/`increment` com SQL do driver tratando linha expirada como inexistente (`CASE WHEN expires_at IS NOT NULL AND expires_at <= agora THEN ...`). No MySQL, `add` usa `INSERT ... ON DUPLICATE KEY UPDATE` com a troca só quando expirado e confere `rowCount()` (1 inseriu, 2 trocou a expirada, 0 existia).
-- [ ] **Step 5: Run nos dois bancos, tudo verde. Testar a migration numa instalação existente** (`php scripts/migrate.php` com 001 a 005 já registradas: só a 006 roda).
-- [ ] **Step 6: Commit** `feat(cache): adicionar cache em tabela UNLOGGED no Postgres e InnoDB no MySQL`.
+- [x] **Step 1: Write the failing tests:** `put/get` com array aninhado, int, bool e `null`; `get` de chave expirada devolve o default (gravar `expires_at` no passado direto no banco); `put` com objeto lança `InvalidArgumentException` e não grava; `add` em chave existente devolve `false`, em chave expirada devolve `true` e sobrescreve; `increment` em chave inexistente devolve `1`, depois `3` com `by: 2`; `remember` chama o callback uma vez só; `pull` apaga; `pruneExpired` apaga só as vencidas e devolve a quantidade; `CACHE_PREFIX` aplicado na chave gravada; no Postgres, `SELECT relpersistence FROM pg_class WHERE relname = 'cache'` devolve `u`.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migrations e `runMigrationFixture()`.**
+- [x] **Step 4: Implement.** Encode com `json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)` depois de checar recursivamente que não há objeto. `add`/`increment` com SQL do driver tratando linha expirada como inexistente (`CASE WHEN expires_at IS NOT NULL AND expires_at <= agora THEN ...`). No MySQL, `add` usa `INSERT ... ON DUPLICATE KEY UPDATE` com a troca só quando expirado e confere `rowCount()` (1 inseriu, 2 trocou a expirada, 0 existia).
+- [x] **Step 5: Run nos dois bancos, tudo verde. Testar a migration numa instalação existente** (`php scripts/migrate.php` com 001 a 005 já registradas: só a 006 roda).
+- [x] **Step 6: Commit** `feat(cache): adicionar cache em tabela UNLOGGED no Postgres e InnoDB no MySQL`.
 
 ### Task 3: `App\Queue` (migrations 007 e 008)
 
@@ -179,13 +179,13 @@ RETURNING id, queue, payload, attempts
 ```
 O driver tenta as filas na ordem recebida (prioridade).
 
-- [ ] **Step 0: `Database::afterCommit()`** com testes próprios (sem transação roda na hora; aninhada roda só no commit externo; rollback descarta) e commit separado `feat(database): adicionar afterCommit`.
-- [ ] **Step 1: Write the failing tests:** `push` grava payload JSON com `job`, `data` e `uuid`; `delay` define `available_at` no futuro e o job não é reservado antes; `reserve` respeita a ordem das filas; **concorrência:** conexão A abre transação e reserva com o SQL do driver sem commitar, conexão B reserva e recebe outro job (ou `null`), depois A faz rollback; reserva vencida (`reserved_at` 200 s atrás com `QUEUE_RETRY_AFTER=90`) volta a ser reservável e `attempts` vira 2; `release` com delay; `fail` grava `failed_jobs` e apaga de `jobs` numa transação; `retry('all')` devolve os falhos para `jobs` com `attempts = 0`; `pruneFailed` por idade; `instantiate()` com classe fora de `Job` lança `InvalidJobPayload`; **Postgres:** `push` dentro de `Database::transaction()` com rollback não deixa job e uma conexão com `LISTEN jobs` não recebe notificação (`pgsqlGetNotify(..., 200)` devolve `false`); com commit, recebe `['message' => 'jobs', 'payload' => 'default', ...]`.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migrations.**
-- [ ] **Step 4: Implement.** `Queue::fail` usa `Database::transaction()`. Payload com `JSON_THROW_ON_ERROR`; `Job::data()` também precisa ser JSON puro (mesma checagem de objeto do `Cache`, extraída para `App\Helpers\Json::assertPlain()` ou método privado compartilhado, o que ficar mais simples).
-- [ ] **Step 5: Run nos dois bancos, tudo verde.**
-- [ ] **Step 6: Commit** `feat(queue): adicionar fila de jobs no banco com SKIP LOCKED e NOTIFY`.
+- [x] **Step 0: `Database::afterCommit()`** com testes próprios (sem transação roda na hora; aninhada roda só no commit externo; rollback descarta) e commit separado `feat(database): adicionar afterCommit`.
+- [x] **Step 1: Write the failing tests:** `push` grava payload JSON com `job`, `data` e `uuid`; `delay` define `available_at` no futuro e o job não é reservado antes; `reserve` respeita a ordem das filas; **concorrência:** conexão A abre transação e reserva com o SQL do driver sem commitar, conexão B reserva e recebe outro job (ou `null`), depois A faz rollback; reserva vencida (`reserved_at` 200 s atrás com `QUEUE_RETRY_AFTER=90`) volta a ser reservável e `attempts` vira 2; `release` com delay; `fail` grava `failed_jobs` e apaga de `jobs` numa transação; `retry('all')` devolve os falhos para `jobs` com `attempts = 0`; `pruneFailed` por idade; `instantiate()` com classe fora de `Job` lança `InvalidJobPayload`; **Postgres:** `push` dentro de `Database::transaction()` com rollback não deixa job e uma conexão com `LISTEN jobs` não recebe notificação (`pgsqlGetNotify(..., 200)` devolve `false`); com commit, recebe `['message' => 'jobs', 'payload' => 'default', ...]`.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migrations.**
+- [x] **Step 4: Implement.** `Queue::fail` usa `Database::transaction()`. Payload com `JSON_THROW_ON_ERROR`; `Job::data()` também precisa ser JSON puro (mesma checagem de objeto do `Cache`, extraída para `App\Helpers\Json::assertPlain()` ou método privado compartilhado, o que ficar mais simples).
+- [x] **Step 5: Run nos dois bancos, tudo verde.**
+- [x] **Step 6: Commit** `feat(queue): adicionar fila de jobs no banco com SKIP LOCKED e NOTIFY`.
 
 ### Task 4: Worker e scripts da fila
 
@@ -201,14 +201,14 @@ O driver tenta as filas na ordem recebida (prioridade).
 - `Worker::run(): int` (loop; código de saída), `Worker::stop(): void`, `Worker::shouldStop(): ?string` (motivo: `signal`, `max_jobs`, `max_time`, `memory`, `restart`)
 - `QueueWaiter::wait(array $queues, int $milliseconds): void` (contrato da spec de drivers). `PostgresListenWaiter`: `pgsqlGetNotify` na conexão dedicada. `PollingWaiter`: `usleep` com backoff e `reset()` quando processa um job. O `QueueManager` escolhe o waiter junto com o driver.
 
-- [ ] **Step 1: Write the failing tests:** job com sucesso some de `jobs` e `runNextJob()` devolve `processed`; job que lança com `tries = 3` devolve `released` com `available_at` = agora + `backoff[0]`; na terceira falha devolve `failed`, chama `failed()` e grava `failed_jobs`; payload adulterado (`App\Core\Auth`) vai para `failed_jobs` sem instanciar; fila vazia devolve `null`; `shouldStop()` com `maxJobs = 2` depois de dois jobs devolve `max_jobs`; `stop()` faz o próximo `shouldStop()` devolver `signal`; chave `queue:restart` mais nova que o início do worker devolve `restart`; `WorkerOptions::fromArgv` com `--memory=abc` lança `InvalidArgumentException`.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Implement `Worker`, `WorkerOptions` e os `Waiter`.** Ordem do loop: `shouldStop()` → `runNextJob()` → se `null`, `waiter->wait(sleep)`. Antes de rodar o job: `pcntl_alarm($job->timeout)` com handler que loga `queue.timeout` (classe, uuid) e chama `exit(1)`; depois do job: `pcntl_alarm(0)`. Log por job com `request_id` novo, classe e uuid, sem o payload.
-- [ ] **Step 4: Write scripts.** `queue-work.php`: `pcntl_async_signals(true)`, handlers de `SIGTERM`/`SIGINT`/`SIGQUIT` chamando `$worker->stop()`, `exit($worker->run())`. `queue-restart.php`: `Cache::put('queue:restart', time())`. Os outros chamam `Queue::failed/retry/forgetFailed` e imprimem uma linha por item.
-- [ ] **Step 5: Dockerfile e compose.** Serviço `worker` com a mesma imagem, `command: php scripts/queue-work.php --queue=default`, `user: www-data`, `restart: unless-stopped`, `depends_on: [db]`.
-- [ ] **Step 6: Teste manual** (registrar no PR): subir `worker`, enfileirar um job de teste por `docker compose exec app php -r ...`, ver o log; `docker compose stop worker` durante um job lento termina o job antes de sair; repetir no Postgres e ver que o job é pego sem esperar o `--sleep`.
-- [ ] **Step 7: Run nos dois bancos, tudo verde.**
-- [ ] **Step 8: Commit** `feat(queue): adicionar worker com sinais, timeout e reinicio`.
+- [x] **Step 1: Write the failing tests:** job com sucesso some de `jobs` e `runNextJob()` devolve `processed`; job que lança com `tries = 3` devolve `released` com `available_at` = agora + `backoff[0]`; na terceira falha devolve `failed`, chama `failed()` e grava `failed_jobs`; payload adulterado (`App\Core\Auth`) vai para `failed_jobs` sem instanciar; fila vazia devolve `null`; `shouldStop()` com `maxJobs = 2` depois de dois jobs devolve `max_jobs`; `stop()` faz o próximo `shouldStop()` devolver `signal`; chave `queue:restart` mais nova que o início do worker devolve `restart`; `WorkerOptions::fromArgv` com `--memory=abc` lança `InvalidArgumentException`.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Implement `Worker`, `WorkerOptions` e os `Waiter`.** Ordem do loop: `shouldStop()` → `runNextJob()` → se `null`, `waiter->wait(sleep)`. Antes de rodar o job: `pcntl_alarm($job->timeout)` com handler que loga `queue.timeout` (classe, uuid) e chama `exit(1)`; depois do job: `pcntl_alarm(0)`. Log por job com `request_id` novo, classe e uuid, sem o payload.
+- [x] **Step 4: Write scripts.** `queue-work.php`: `pcntl_async_signals(true)`, handlers de `SIGTERM`/`SIGINT`/`SIGQUIT` chamando `$worker->stop()`, `exit($worker->run())`. `queue-restart.php`: `Cache::put('queue:restart', time())`. Os outros chamam `Queue::failed/retry/forgetFailed` e imprimem uma linha por item.
+- [x] **Step 5: Dockerfile e compose.** Serviço `worker` com a mesma imagem, `command: php scripts/queue-work.php --queue=default`, `user: www-data`, `restart: unless-stopped`, `depends_on: [db]`.
+- [x] **Step 6: Teste manual** (registrar no PR): subir `worker`, enfileirar um job de teste por `docker compose exec app php -r ...`, ver o log; `docker compose stop worker` durante um job lento termina o job antes de sair; repetir no Postgres e ver que o job é pego sem esperar o `--sleep`.
+- [x] **Step 7: Run nos dois bancos, tudo verde.**
+- [x] **Step 8: Commit** `feat(queue): adicionar worker com sinais, timeout e reinicio`.
 
 ### Task 5: Agendador
 
@@ -223,13 +223,13 @@ O driver tenta as filas na ordem recebida (prioridade).
 - `ScheduledTask`: `everyMinute()`, `everyFiveMinutes()`, `everyFifteenMinutes()`, `hourly()`, `hourlyAt(int $minute)`, `daily()`, `dailyAt(string $time)`, `weekly()`, `monthly()`, `cron(string $expr)`, `allowOverlapping()`, `name(): string`, `expression(): string`
 - `ScheduleRunner::runDue(Schedule $schedule, DateTimeImmutable $at): array<string, string>` (nome → `ran`, `skipped_overlap`, `failed`)
 
-- [ ] **Step 1: Write the failing tests:** `CronExpression` com `*`, `*/15`, `1-5`, `1,15,30`, `0 7 * * 1` (segunda às 7h), dia do mês e dia da semana juntos (regra do cron: basta um dos dois quando ambos são restritos), expressão com 6 campos lança erro; `nextRunAfter` cruzando virada de mês; `dailyAt('03:10')` vira `10 3 * * *`; `runDue` roda só as tarefas devidas; tarefa que lança não impede as seguintes e devolve `failed`; tarefa com o lock já ocupado por outra conexão devolve `skipped_overlap`; `Schedule::job` enfileira em vez de executar; duas tarefas com o mesmo nome lançam erro ao registrar.
-- [ ] **Step 2: Run e ver falhar.**
-- [ ] **Step 3: Implement.** `runDue` usa `Lock::attempt('schedule:' . $name, ...)` salvo `allowOverlapping()`. Erros vão para `Logger::error` com o nome da tarefa.
-- [ ] **Step 4: Write `schedule.php`** com as tarefas do core: `cache:prune` (hourly), `queue:prune-failed` (dailyAt 03:10, 30 dias), `uploads:stale` (everyFifteenMinutes). Scripts: `schedule-run.php` (um minuto, horário truncado no minuto), `schedule-work.php` (loop alinhado ao início de cada minuto, com sinais como o worker), `schedule-list.php` (nome, expressão, próxima execução).
-- [ ] **Step 5: Compose:** serviço `scheduler` com `command: php scripts/schedule-work.php`.
-- [ ] **Step 6: Run nos dois bancos, tudo verde.**
-- [ ] **Step 7: Commit** `feat(scheduling): adicionar agendador com cron e trava contra sobreposicao`.
+- [x] **Step 1: Write the failing tests:** `CronExpression` com `*`, `*/15`, `1-5`, `1,15,30`, `0 7 * * 1` (segunda às 7h), dia do mês e dia da semana juntos (regra do cron: basta um dos dois quando ambos são restritos), expressão com 6 campos lança erro; `nextRunAfter` cruzando virada de mês; `dailyAt('03:10')` vira `10 3 * * *`; `runDue` roda só as tarefas devidas; tarefa que lança não impede as seguintes e devolve `failed`; tarefa com o lock já ocupado por outra conexão devolve `skipped_overlap`; `Schedule::job` enfileira em vez de executar; duas tarefas com o mesmo nome lançam erro ao registrar.
+- [x] **Step 2: Run e ver falhar.**
+- [x] **Step 3: Implement.** `runDue` usa `Lock::attempt('schedule:' . $name, ...)` salvo `allowOverlapping()`. Erros vão para `Logger::error` com o nome da tarefa.
+- [x] **Step 4: Write `schedule.php`** com as tarefas do core: `cache:prune` (hourly), `queue:prune-failed` (dailyAt 03:10, 30 dias), `uploads:stale` (everyFifteenMinutes). Scripts: `schedule-run.php` (um minuto, horário truncado no minuto), `schedule-work.php` (loop alinhado ao início de cada minuto, com sinais como o worker), `schedule-list.php` (nome, expressão, próxima execução).
+- [x] **Step 5: Compose:** serviço `scheduler` com `command: php scripts/schedule-work.php`.
+- [x] **Step 6: Run nos dois bancos, tudo verde.**
+- [x] **Step 7: Commit** `feat(scheduling): adicionar agendador com cron e trava contra sobreposicao`.
 
 ### Task 6: `Mailer::queue()`
 
@@ -243,9 +243,9 @@ O driver tenta as filas na ordem recebida (prioridade).
 - `SendMailJob extends Job` com `$tries = 3`, `$backoff = [30, 120, 600]`; `handle()` lança se o transporte devolver `false`, para a fila tentar de novo
 - `Message::toArray()`/`fromArray()` com ida e volta exata (assunto, remetente, destinatários, html, texto, anexos)
 
-- [ ] **Step 1: Write the failing tests:** ida e volta de `Message` com anexo binário; `Mailer::queue()` grava um job na fila `emails` com a mensagem pronta; rodar `Worker::runNextJob()` com `Mailer::fake()` entrega a mesma mensagem; transporte que falha faz o job voltar (`released`); `Mailer::queue()` de um `Mailable` com endereço inválido devolve `false` e não enfileira.
-- [ ] **Step 2: Run e ver falhar. Step 3: Implement. Step 4: Run nos dois bancos.**
-- [ ] **Step 5: Commit** `feat(mail): adicionar envio de e-mail pela fila`.
+- [x] **Step 1: Write the failing tests:** ida e volta de `Message` com anexo binário; `Mailer::queue()` grava um job na fila `emails` com a mensagem pronta; rodar `Worker::runNextJob()` com `Mailer::fake()` entrega a mesma mensagem; transporte que falha faz o job voltar (`released`); `Mailer::queue()` de um `Mailable` com endereço inválido devolve `false` e não enfileira.
+- [x] **Step 2: Run e ver falhar. Step 3: Implement. Step 4: Run nos dois bancos.**
+- [x] **Step 5: Commit** `feat(mail): adicionar envio de e-mail pela fila`.
 
 ### Task 7: `App\Search` (migration 009)
 
@@ -282,11 +282,11 @@ FULLTEXT INDEX articles_search_index (title, body)
 - Postgres: `where = 'search_vector @@ to_tsquery(\'portuguese\', f_unaccent(:search_query))'`, `order = 'ts_rank(search_vector, to_tsquery(...)) DESC'`, `params['search_query'] = 'palavra1:* & palavra2:*'` (dois placeholders no SQL, um por ocorrência)
 - MySQL: `where = 'MATCH(title, body) AGAINST(:search_query IN BOOLEAN MODE)'`, `order` com o mesmo `MATCH` e `:search_query2`, `params = '+palavra1* +palavra2*'`
 
-- [ ] **Step 1: Write the failing tests:** "Ação" encontra "acao" e "AÇÃO" nos dois bancos; prefixo ("relat" encontra "relatório"); duas palavras exigem as duas (AND); título pesa mais que corpo na ordem; os termos do Review Focus 5 não lançam erro e símbolos puros devolvem `null`; `terms()` limita a 10 palavras; tabela sem índice de busca no MySQL lança erro claro com o nome esperado do índice.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migration 009 e `docs/busca.md`** (DDL dos dois bancos, uso num repositório com `paginate`, gotcha do `innodb_ft_min_token_size`).
-- [ ] **Step 4: Implement. Step 5: Run nos dois bancos.**
-- [ ] **Step 6: Commit** `feat(search): adicionar busca textual com tsvector e FULLTEXT`.
+- [x] **Step 1: Write the failing tests:** "Ação" encontra "acao" e "AÇÃO" nos dois bancos; prefixo ("relat" encontra "relatório"); duas palavras exigem as duas (AND); título pesa mais que corpo na ordem; os termos do Review Focus 5 não lançam erro e símbolos puros devolvem `null`; `terms()` limita a 10 palavras; tabela sem índice de busca no MySQL lança erro claro com o nome esperado do índice.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migration 009 e `docs/busca.md`** (DDL dos dois bancos, uso num repositório com `paginate`, gotcha do `innodb_ft_min_token_size`).
+- [x] **Step 4: Implement. Step 5: Run nos dois bancos.**
+- [x] **Step 6: Commit** `feat(search): adicionar busca textual com tsvector e FULLTEXT`.
 
 ### Task 8: `scripts/doctor.php`, docs e mudança de premissa no CLAUDE.md
 
@@ -295,20 +295,20 @@ FULLTEXT INDEX articles_search_index (title, body)
 - Modify: `CLAUDE.md`, `README.md` (seção de deploy), `app/Core/Requirements.php` (itens informativos, não fatais, de `pcntl` e `posix` com o texto "necessário para o worker (CLI)")
 - Test: `scripts/tests/doctor_test.php` (as checagens são funções puras que recebem os fatos; o script só coleta e imprime)
 
-- [ ] **Step 1: Write the failing tests** para as checagens: versão MySQL `5.7.44` reprova (`SKIP LOCKED`), `8.0.36` passa, MariaDB `10.5.x` reprova e `10.6.x` passa; Postgres sem `unaccent` reprova com a instrução `CREATE EXTENSION`; tabela `jobs` ausente reprova pedindo `php scripts/migrate.php`.
-- [ ] **Step 2: Implement `doctor.php`** (saída `[ok]`/`[falha]` por linha, código de saída 1 se algo fatal falhar).
-- [ ] **Step 3: Write `docs/filas-e-agendamento.md`:** crontab, `supervisord.conf` (`numprocs`, `stopsignal=TERM`, `stopwaitsecs` maior que o maior `timeout`), unit do systemd, roteiro de deploy (código → `migrate.php` → `queue-restart.php`), como escrever um job, gotchas da spec.
-- [ ] **Step 4: Update CLAUDE.md:**
+- [x] **Step 1: Write the failing tests** para as checagens: versão MySQL `5.7.44` reprova (`SKIP LOCKED`), `8.0.36` passa, MariaDB `10.5.x` reprova e `10.6.x` passa; Postgres sem `unaccent` reprova com a instrução `CREATE EXTENSION`; tabela `jobs` ausente reprova pedindo `php scripts/migrate.php`.
+- [x] **Step 2: Implement `doctor.php`** (saída `[ok]`/`[falha]` por linha, código de saída 1 se algo fatal falhar).
+- [x] **Step 3: Write `docs/filas-e-agendamento.md`:** crontab, `supervisord.conf` (`numprocs`, `stopsignal=TERM`, `stopwaitsecs` maior que o maior `timeout`), unit do systemd, roteiro de deploy (código → `migrate.php` → `queue-restart.php`), como escrever um job, gotchas da spec.
+- [x] **Step 4: Update CLAUDE.md:**
   - "What this project is": trocar a restrição de hospedagem compartilhada só com FTP pela premissa nova (servidor com CLI, cron e supervisor), mantendo "zero runtime dependencies, no Composer, no Node build";
   - "Commands": worker, agendador, `doctor.php`, `queue-restart.php`;
   - nova seção "Queue, cache, locks, schedule, search" com as APIs, o link para `docs/filas-e-agendamento.md` e `docs/busca.md` e os gotchas;
   - "Tests": regra de rodar nos dois bancos quem mexer em `App\Lock`, `App\Cache`, `App\Queue`, `App\Scheduling` ou `App\Search`.
-- [ ] **Step 5: Run nos dois bancos. Step 6: Commit** `docs: atualizar premissa de deploy e documentar filas, cache e agendamento`.
+- [x] **Step 5: Run nos dois bancos. Step 6: Commit** `docs: atualizar premissa de deploy e documentar filas, cache e agendamento`.
 
 ### Task 9: Rodada final e PR
 
-- [ ] **Step 1:** instalação limpa pelo `/install` em MySQL e em Postgres (volumes zerados), com `worker` e `scheduler` de pé; `php scripts/doctor.php` verde nos dois.
-- [ ] **Step 2:** instalação MySQL existente (001 a 005 registradas) atualizada com `php scripts/migrate.php`: rodam só 006 a 009, e a 009 entra como `empty`.
-- [ ] **Step 3:** suíte completa nos dois bancos, resultado colado no PR.
-- [ ] **Step 4:** roteiro manual do Review Focus 1, 2 e 6 com dois workers (`docker compose up -d --scale worker=2`) e um job lento, registrado no PR.
-- [ ] **Step 5:** abrir o PR com a lista de "Decisões do Claude" da spec para o dono confirmar.
+- [x] **Step 1:** instalação limpa pelo `/install` em MySQL e em Postgres (volumes zerados), com `worker` e `scheduler` de pé; `php scripts/doctor.php` verde nos dois.
+- [x] **Step 2:** instalação MySQL existente (001 a 005 registradas) atualizada com `php scripts/migrate.php`: rodam só 006 a 009, e a 009 entra como `empty`.
+- [x] **Step 3:** suíte completa nos dois bancos, resultado colado no PR.
+- [x] **Step 4:** roteiro manual do Review Focus 1, 2 e 6 com dois workers (`docker compose up -d --scale worker=2`) e um job lento, registrado no PR.
+- [x] **Step 5:** abrir o PR com a lista de "Decisões do Claude" da spec para o dono confirmar.

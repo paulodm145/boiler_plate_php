@@ -119,6 +119,36 @@ function testDatabaseName(): string
     return getenv('TEST_DB_DATABASE') ?: 'app_test';
 }
 
+/**
+ * Nova conexao com o banco de teste, sem apagar nada (para testes que precisam
+ * de duas sessoes ao mesmo tempo, como locks e fila).
+ */
+function testConnection(): Database
+{
+    $name = testDatabaseName();
+
+    if (in_array($name, ['app', 'db', Env::get('DB_DATABASE')], true)) {
+        fwrite(STDERR, "RECUSADO: os testes nao podem rodar contra o banco {$name}.\n");
+        exit(1);
+    }
+
+    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
+    $setting = static fn (string $test, string $fallback, string $default): string
+        => getenv($test) ?: (string) Env::get($fallback, $default);
+
+    $pdo = Connector::connect([
+        'driver' => $driver,
+        'host' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
+        'port' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
+        'database' => $name,
+        'username' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
+        'password' => $setting('TEST_DB_PASSWORD', 'DB_PASSWORD', ''),
+        'charset' => (string) Env::get('DB_CHARSET', 'utf8mb4'),
+    ]);
+
+    return new Database($pdo, $driver);
+}
+
 function testDatabase(): Database
 {
     $name = testDatabaseName();
@@ -172,10 +202,39 @@ function fixtureExec(Database $db, string $mysqlSql): void
     $db->pdo()->exec($sql);
 }
 
+/**
+ * Executa uma migration real (pelo nome logico, ex. 006_create_cache_table.sql)
+ * no arquivo do driver da conexao, para fixtures cujo DDL e justamente o que
+ * muda entre os bancos (UNLOGGED, trigger, indice parcial).
+ */
+function runMigrationFixture(Database $db, string $logicalName): void
+{
+    $dir = dirname(__DIR__) . '/database/migrations/';
+    $base = substr($logicalName, 0, -4);
+    $path = is_file($dir . $base . '.' . $db->driver() . '.sql') ? $dir . $base . '.' . $db->driver() . '.sql' : $dir . $logicalName;
+    $sql = (string) file_get_contents($path);
+
+    if (trim($sql) !== '') {
+        $db->pdo()->exec($sql);
+    }
+}
+
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/config_test.php';
 require_once __DIR__ . '/tests/env_usage_test.php';
 require_once __DIR__ . '/tests/container_test.php';
+require_once __DIR__ . '/tests/contracts/lock_provider_contract.php';
+require_once __DIR__ . '/tests/lock_test.php';
+require_once __DIR__ . '/tests/contracts/cache_store_contract.php';
+require_once __DIR__ . '/tests/cache_test.php';
+require_once __DIR__ . '/tests/contracts/queue_driver_contract.php';
+require_once __DIR__ . '/tests/queue_test.php';
+require_once __DIR__ . '/tests/queue_worker_test.php';
+require_once __DIR__ . '/tests/cron_expression_test.php';
+require_once __DIR__ . '/tests/schedule_test.php';
+require_once __DIR__ . '/tests/mail_queue_test.php';
+require_once __DIR__ . '/tests/search_test.php';
+require_once __DIR__ . '/tests/doctor_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';

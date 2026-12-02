@@ -24,14 +24,15 @@ Extraído dos projetos [`blog`](../blog) (paulorb.dev) e [`mydaily`](../mydaily)
 
 ## Stack
 
-Sem Composer, sem framework, sem build step — de propósito, pro alvo de produção padrão (hospedagem compartilhada só-FTP) continuar funcionando.
+Sem Composer, sem framework, sem build step. O alvo de produção é um servidor com PHP CLI, cron e um supervisor de processos para os workers da fila (veja `docs/filas-e-agendamento.md`).
 
 | Camada | Tecnologia |
 |---|---|
 | Backend | PHP 7.2+ puro, MVC caseiro (`App\Controllers`, `App\Repositories`, `App\Core`) |
 | Banco de dados | MySQL/MariaDB via PDO, migrations numeradas em SQL puro |
 | Front-end | Bootstrap 5 + Font Awesome (CDN), JS vanilla |
-| Deploy | FTP (upload direto de arquivos, sem SSH) |
+| Deploy | cópia dos arquivos + `php scripts/migrate.php` + `php scripts/queue-restart.php` |
+| Fila, cache, agendador | no próprio banco (Postgres ou MySQL), worker em CLI e uma linha no cron |
 | Dev local | Docker Compose (PHP + Apache + MySQL) |
 
 ## Como começar um projeto novo a partir daqui
@@ -44,7 +45,7 @@ Sem Composer, sem framework, sem build step — de propósito, pro alvo de produ
 
 ## Instalação
 
-### Hospedagem compartilhada (produção)
+### Servidor (produção)
 
 1. Copie `.env.install.example` para `.env.install` e troque `INSTALL_KEY` por um valor aleatório (ex: `openssl rand -hex 16`). Guarde essa chave.
 2. Envie todos os arquivos e pastas pra raiz do FTP (ex: `public_html/`), incluindo o `.env.install`. **Não** envie `.env`.
@@ -54,7 +55,9 @@ Sem Composer, sem framework, sem build step — de propósito, pro alvo de produ
 
 > Se a raiz do site não tiver permissão de escrita, o instalador mostra o conteúdo do `.env` pra você enviar manualmente por FTP e continuar de onde parou.
 
-**Atualizações:** depois de enviar arquivos novos que incluam migrations, entre em `/admin` — o painel avisa quantas estão pendentes e o botão **Atualizar banco** roda cada uma com a mesma tela de progresso, já atrás do login.
+Depois da instalação, configure o worker da fila (Supervisor ou systemd) e a linha do agendador no cron, como em `docs/filas-e-agendamento.md`, e confira tudo com `sudo -u www-data php scripts/doctor.php`.
+
+**Atualizações:** envie o código novo e rode `php scripts/migrate.php` e `php scripts/queue-restart.php`. O botão **Atualizar banco** em `/admin` continua disponível para aplicar migrations pelo navegador.
 
 ### Ambiente de desenvolvimento (Docker)
 

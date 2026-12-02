@@ -66,3 +66,46 @@ it('falha interna capturada ainda desfaz tudo', function (): void {
     });
     assertSame(0, txCount($db));
 });
+
+it('afterCommit sem transacao roda na hora', function (): void {
+    $db = txDatabase();
+    $ran = 0;
+    $db->afterCommit(function () use (&$ran): void {
+        $ran++;
+    });
+
+    assertSame(1, $ran);
+});
+
+it('afterCommit dentro de transacao aninhada roda so depois do commit externo', function (): void {
+    $db = txDatabase();
+    $log = [];
+
+    $db->transaction(function () use ($db, &$log): void {
+        $db->transaction(function () use ($db, &$log): void {
+            $db->afterCommit(function () use (&$log): void {
+                $log[] = 'callback';
+            });
+        });
+        $log[] = 'fim da interna';
+    });
+
+    assertSame(['fim da interna', 'callback'], $log);
+});
+
+it('afterCommit e descartado no rollback e nao vaza para a proxima transacao', function (): void {
+    $db = txDatabase();
+    $ran = 0;
+
+    assertThrows(function () use ($db, &$ran): void {
+        $db->transaction(function () use ($db, &$ran): void {
+            $db->afterCommit(function () use (&$ran): void {
+                $ran++;
+            });
+            throw new RuntimeException('falhou');
+        });
+    });
+    $db->transaction(fn () => null);
+
+    assertSame(0, $ran);
+});

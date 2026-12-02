@@ -67,6 +67,12 @@ class Logger
         self::$contextProvider = $provider;
     }
 
+    /** Troca o request_id das proximas linhas (o worker usa um por job); null gera um novo. */
+    public static function setRequestId(?string $requestId): void
+    {
+        self::$requestId = $requestId;
+    }
+
     public static function requestId(): string
     {
         if (self::$requestId === null) {

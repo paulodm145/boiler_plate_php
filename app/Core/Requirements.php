@@ -27,6 +27,9 @@ class Requirements
             // Nao fatais: sem elas so a exportacao em Excel (zip) e a checagem de tipo dos uploads (fileinfo) param.
             $this->extension('zip', false),
             $this->extension('fileinfo', false),
+            // Informativas: valem para o PHP do CLI, que roda o worker (scripts/doctor.php confere la).
+            $this->extension('pcntl', false, 'Necessario para o worker (CLI). Confira com php scripts/doctor.php.'),
+            $this->extension('posix', false, 'Necessario para o worker (CLI). Confira com php scripts/doctor.php.'),
             $this->writable($this->rootPath, 'Raiz gravavel', 'Necessario para gravar o arquivo .env.', true),
             $this->writable($this->rootPath . '/storage/uploads', 'Pasta storage/uploads gravavel', 'Guarda anexos e uploads da aplicacao.', false),
         ];
@@ -76,14 +79,14 @@ class Requirements
         ];
     }
 
-    private function extension(string $name, bool $fatal): array
+    private function extension(string $name, bool $fatal, ?string $missingDetail = null): array
     {
         $ok = extension_loaded($name);
 
         return [
             'label' => 'Extensao ' . $name,
             'ok' => $ok,
-            'detail' => $ok ? 'Disponivel.' : 'Habilite a extensao ' . $name . ' no painel da hospedagem.',
+            'detail' => $ok ? 'Disponivel.' : ($missingDetail ?? 'Habilite a extensao ' . $name . ' no painel da hospedagem.'),
             'fatal' => $fatal,
         ];
     }
