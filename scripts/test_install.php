@@ -234,6 +234,7 @@ require_once __DIR__ . '/tests/cron_expression_test.php';
 require_once __DIR__ . '/tests/schedule_test.php';
 require_once __DIR__ . '/tests/mail_queue_test.php';
 require_once __DIR__ . '/tests/search_test.php';
+require_once __DIR__ . '/tests/doctor_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';

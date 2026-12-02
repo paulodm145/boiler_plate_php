@@ -295,15 +295,15 @@ FULLTEXT INDEX articles_search_index (title, body)
 - Modify: `CLAUDE.md`, `README.md` (seção de deploy), `app/Core/Requirements.php` (itens informativos, não fatais, de `pcntl` e `posix` com o texto "necessário para o worker (CLI)")
 - Test: `scripts/tests/doctor_test.php` (as checagens são funções puras que recebem os fatos; o script só coleta e imprime)
 
-- [ ] **Step 1: Write the failing tests** para as checagens: versão MySQL `5.7.44` reprova (`SKIP LOCKED`), `8.0.36` passa, MariaDB `10.5.x` reprova e `10.6.x` passa; Postgres sem `unaccent` reprova com a instrução `CREATE EXTENSION`; tabela `jobs` ausente reprova pedindo `php scripts/migrate.php`.
-- [ ] **Step 2: Implement `doctor.php`** (saída `[ok]`/`[falha]` por linha, código de saída 1 se algo fatal falhar).
-- [ ] **Step 3: Write `docs/filas-e-agendamento.md`:** crontab, `supervisord.conf` (`numprocs`, `stopsignal=TERM`, `stopwaitsecs` maior que o maior `timeout`), unit do systemd, roteiro de deploy (código → `migrate.php` → `queue-restart.php`), como escrever um job, gotchas da spec.
-- [ ] **Step 4: Update CLAUDE.md:**
+- [x] **Step 1: Write the failing tests** para as checagens: versão MySQL `5.7.44` reprova (`SKIP LOCKED`), `8.0.36` passa, MariaDB `10.5.x` reprova e `10.6.x` passa; Postgres sem `unaccent` reprova com a instrução `CREATE EXTENSION`; tabela `jobs` ausente reprova pedindo `php scripts/migrate.php`.
+- [x] **Step 2: Implement `doctor.php`** (saída `[ok]`/`[falha]` por linha, código de saída 1 se algo fatal falhar).
+- [x] **Step 3: Write `docs/filas-e-agendamento.md`:** crontab, `supervisord.conf` (`numprocs`, `stopsignal=TERM`, `stopwaitsecs` maior que o maior `timeout`), unit do systemd, roteiro de deploy (código → `migrate.php` → `queue-restart.php`), como escrever um job, gotchas da spec.
+- [x] **Step 4: Update CLAUDE.md:**
   - "What this project is": trocar a restrição de hospedagem compartilhada só com FTP pela premissa nova (servidor com CLI, cron e supervisor), mantendo "zero runtime dependencies, no Composer, no Node build";
   - "Commands": worker, agendador, `doctor.php`, `queue-restart.php`;
   - nova seção "Queue, cache, locks, schedule, search" com as APIs, o link para `docs/filas-e-agendamento.md` e `docs/busca.md` e os gotchas;
   - "Tests": regra de rodar nos dois bancos quem mexer em `App\Lock`, `App\Cache`, `App\Queue`, `App\Scheduling` ou `App\Search`.
-- [ ] **Step 5: Run nos dois bancos. Step 6: Commit** `docs: atualizar premissa de deploy e documentar filas, cache e agendamento`.
+- [x] **Step 5: Run nos dois bancos. Step 6: Commit** `docs: atualizar premissa de deploy e documentar filas, cache e agendamento`.
 
 ### Task 9: Rodada final e PR
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-`prb_admin_php` is a **boilerplate**, not a product: a hand-rolled PHP MVC core extracted from two sibling projects (`blog`, paulorb.dev, and `mydaily`, a multi-tenant daily-standup SaaS) that both target the same deploy constraint — shared, FTP-only hosting (MySQL or PostgreSQL) with no SSH, no Composer, no Node. It ships a working `/admin` panel (login, user CRUD, settings) and a visual `/install` wizard, and exists so a new PHP-puro project can start from a proven core instead of re-deriving install flow, routing, auth and migrations from scratch. When this repo is copied to bootstrap a new project, update this file's "What this project is" section to describe *that* project — the rest (Architecture, Coding constraints, gotchas) stays valid as inherited documentation, the same way `mydaily`'s own CLAUDE.md credits `blog` as its boilerplate.
+`prb_admin_php` is a **boilerplate**, not a product: a hand-rolled PHP MVC core extracted from two sibling projects (`blog`, paulorb.dev, and `mydaily`, a multi-tenant daily-standup SaaS) that share the same deploy target: a server with PHP CLI, cron and a process supervisor (Supervisor or systemd) for queue workers, MySQL/MariaDB or PostgreSQL, and still no Composer and no Node build in production. (It started on FTP-only shared hosting; since 2026-12 the target requires CLI, cron and workers — see `docs/filas-e-agendamento.md`.) It ships a working `/admin` panel (login, user CRUD, settings) and a visual `/install` wizard, and exists so a new PHP-puro project can start from a proven core instead of re-deriving install flow, routing, auth and migrations from scratch. When this repo is copied to bootstrap a new project, update this file's "What this project is" section to describe *that* project — the rest (Architecture, Coding constraints, gotchas) stays valid as inherited documentation, the same way `mydaily`'s own CLAUDE.md credits `blog` as its boilerplate.
 
 There is no product-specific domain logic here on purpose. `App\Controllers`/`App\Repositories` beyond `User`/`Setting` are meant to be added per-project; `App\Core` is the part meant to stay stable across projects unless you're deliberately improving the boilerplate itself.
 
@@ -20,6 +20,12 @@ docker compose down -v             # stop, wipe DB volume
 # Inside the app container
 docker compose exec app php scripts/migrate.php      # run pending migrations (CLI, outside /install)
 docker compose exec app php scripts/test_install.php # run the test suite (see below)
+docker compose exec app php scripts/doctor.php       # CLI checks: pcntl/posix, DB version (SKIP LOCKED), tables, Postgres extensions
+docker compose exec app php scripts/queue-restart.php # workers exit after the current job (run on every deploy)
+docker compose exec app php scripts/schedule-list.php # scheduled tasks and their next run
+
+# The `worker` (scripts/queue-work.php) and `scheduler` (scripts/schedule-work.php) services start with `docker compose up`.
+# Production: Supervisor/systemd for the worker and one cron line for scripts/schedule-run.php (docs/filas-e-agendamento.md).
 
 # No Docker
 php -S localhost:8000 -t public public/dev-router.php
@@ -42,13 +48,14 @@ Two things to know before trusting a run:
   ```bash
   docker compose exec db mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS app_test; GRANT ALL PRIVILEGES ON app_test.* TO 'user'@'%'; FLUSH PRIVILEGES;"
   ```
+- **Queue, cache, locks, scheduler and search have different SQL per database:** whoever touches `App\Lock`, `App\Cache`, `App\Queue`, `App\Scheduling` or `App\Search` (or their migrations 006–009) runs the suite on **both** MySQL and PostgreSQL before committing. Their tests build tables from the real migrations (`runMigrationFixture()`), not from translated MySQL DDL, and need two sessions at once (`testConnection()`). Driver contracts have reusable test cases in `scripts/tests/contracts/` — a new backend (Redis) must pass the same functions.
 - **Never run the suite concurrently against the same `TEST_DB_DATABASE`.** Every fixture's `testDatabase()` call does `DROP TABLE IF EXISTS` + `CREATE TABLE` for whatever that test file needs — two `scripts/test_install.php` processes running at once race on the same schema and produce failures that look real but vanish on the next solo run. If a run reports failures, re-run once, alone, before trusting the result.
 
 Controllers are thin HTTP glue over well-tested repositories and generally aren't unit-tested themselves — verify them end-to-end with `curl` (cookie jar for session state) against a running `docker compose` stack instead. There's no lint script configured; `php -l` per file is the practical syntax check (see the PHP 8.2 constraint below).
 
 ## Architecture
 
-Hand-rolled MVC, zero third-party runtime dependencies, zero build step — deliberately, because the deploy target is FTP-only shared hosting with no SSH/Composer/Node. Everything under `App\` autoloads via a tiny PSR-4-ish autoloader (`App\Core\Autoloader`), not Composer.
+Hand-rolled MVC, zero third-party runtime dependencies, zero build step — deliberately: projects built on this deploy by copying files plus running `scripts/migrate.php`, with no Composer or Node in production. Everything under `App\` autoloads via a tiny PSR-4-ish autoloader (`App\Core\Autoloader`), not Composer.
 
 **Exception:** `lib/PHPMailer/` (PHPMailer v7.1.1 — `Exception.php`, `PHPMailer.php`, `SMTP.php`) is vendored manually, not via Composer, not autoloaded by `App\Core\Autoloader` (its `PHPMailer\PHPMailer\*` namespace is outside the `App\` prefix the autoloader resolves — only `App\Mail\SmtpTransport` uses it, with an explicit `require_once` of the 3 files, PHPMailer's own documented no-Composer usage). This is a deliberate exception to "zero third-party dependencies," decided with the project owner: native `mail()` can't do authenticated SMTP relay, which the password-reset e-mail flow needs. Updating PHPMailer means re-downloading the 3 files by hand from a specific tag — there's no `composer update` here. The second vendored library is **FPDF 1.86** in `lib/fpdf/` (origin and SHA-256 in `lib/fpdf/README.md`), used only by `App\Helpers\Export\Pdf\PdfDocument`. `lib/` is denied to the web (`lib/.htaccess` + the root `.htaccess`).
 
@@ -81,13 +88,13 @@ Who may do what:
 | Repository | SQL (QueryBuilder for simple, plain SQL for complex) | rules, session |
 | View | display, escaping with `e()` | queries, rules |
 
-**Install & migrations:** no seeded account anywhere in the code. The wizard offers MySQL or PostgreSQL and writes `DB_CONNECTION=mysql|pgsql`. First request when `.env` lacks `APP_INSTALLED=true` is captured entirely by `InstallRoutes`/`InstallController`, a 5-step wizard gated by `.env.install`'s `INSTALL_KEY` (session flags gate each step server-side) that: checks `Requirements`, writes `.env` via `EnvWriter`, runs `database/migrations/*.sql` one at a time through `Migrator` (polled from JS, each migration's result individually visible), and creates the first user. Post-launch schema changes ship as new numbered `database/migrations/NNN_*.sql` files; `AdminUpdateController` (`/admin/atualizar`, requires login) re-runs the same `Migrator::runNextPending()` polling loop from inside the app — the mechanism that applies a migration in production after an FTP upload, since there's no CLI access there.
+**Install & migrations:** no seeded account anywhere in the code. The wizard offers MySQL or PostgreSQL and writes `DB_CONNECTION=mysql|pgsql`. First request when `.env` lacks `APP_INSTALLED=true` is captured entirely by `InstallRoutes`/`InstallController`, a 5-step wizard gated by `.env.install`'s `INSTALL_KEY` (session flags gate each step server-side) that: checks `Requirements`, writes `.env` via `EnvWriter`, runs `database/migrations/*.sql` one at a time through `Migrator` (polled from JS, each migration's result individually visible), and creates the first user. Post-launch schema changes ship as new numbered `database/migrations/NNN_*.sql` files; `AdminUpdateController` (`/admin/atualizar`, requires login) re-runs the same `Migrator::runNextPending()` polling loop from inside the app — kept as an alternative; the official deploy now runs `php scripts/migrate.php` followed by `php scripts/queue-restart.php`.
 
 **CSRF:** every POST route outside the installer gets `VerifyCsrfToken::class` in its middleware list, and every `<form method="post">` includes `<?= \App\Core\Csrf::field() ?>` (enforced by `scripts/tests/csrf_forms_test.php`). `fetch` calls send the token in the `X-CSRF-Token` header (`Csrf::token()`; see `migrate-progress.js`). The installer routes have no CSRF on purpose — they're gated by the `INSTALL_KEY`.
 
 **Errors & logging:** `ErrorHandler::register()` runs first in `public/index.php` (and in `scripts/migrate.php`): uncaught exceptions, PHP warnings and fatals go to `storage/logs/app-YYYY-MM-DD.log` (UTC date) through `Logger`, which redacts sensitive keys (`password`, `token`, `secret`, `csrf`, ...) at any depth and masks tokens in URL paths (`LogPath::mask()` → `:token`). The 500 page shows the request's `request_id` (same id as the log line); JSON requests get `{"error": "server_error", "request_id": "..."}`. Details only reach the screen with `APP_DEBUG=true`. Tune with `LOG_LEVEL` (`debug`…`critical`; default `debug` with `APP_DEBUG=true`, else `warning`) and `LOG_RETENTION_DAYS` (default 14).
 
-**Security headers:** `SecurityHeaders::send()` adds a CSP without script rules (`object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`), `Permissions-Policy`, COOP and HSTS (HTTPS only); `X-Frame-Options`, `nosniff` and `Referrer-Policy` come from both `.htaccess` files so static files get them too. The root `.htaccess` also refuses `app/`, `config/`, `database/`, `scripts/`, `storage/`, `lib/`, `docs/`, `docker/`, `routes.php`, hidden files and `*.md|yml|yaml|sql|sh|lock|example|docker` for hosts that serve the project root.
+**Security headers:** `SecurityHeaders::send()` adds a CSP without script rules (`object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`), `Permissions-Policy`, COOP and HSTS (HTTPS only); `X-Frame-Options`, `nosniff` and `Referrer-Policy` come from both `.htaccess` files so static files get them too. The root `.htaccess` also refuses `app/`, `config/`, `database/`, `scripts/`, `storage/`, `lib/`, `docs/`, `docker/`, `routes.php`, `schedule.php`, hidden files and `*.md|yml|yaml|sql|sh|lock|example|docker` for hosts that serve the project root.
 
 **E-mail:** one class per e-mail type, Laravel-Mailable style, sent through `App\Mail\Mailer`:
 
@@ -117,7 +124,7 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Never read the `.env` outside `config/`.** Each `config/<name>.php` returns an array and is the only place that calls `Env::get()`, converting to the right type there (`'debug' => Env::get('APP_DEBUG', 'false') === 'true'`). Everything else reads `config('app.url')` / `Config::get('mail.smtp.host', '')` (dot notation; the file is read once per process). `scripts/tests/env_usage_test.php` fails the suite if `Env::get`, `getenv` or `$_ENV[` shows up in `app/`, `public/` or `routes.php`. New setting: add the variable to `.env.example`, read it in the matching `config/*.php` (create one per area: `cache.php`, `queue.php`...), use `config()` in code. Tests change values with `Config::set('mail.transport', 'log')` and undo with `Config::reset('mail')` in a `finally` (never `putenv`). `Env::load()` resets the config cache, because `ErrorHandler` reads config before the `.env` is loaded.
 
-Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`.
+Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`).
 
 **DI container (`App\Core\Container`)**, small and explicit:
 
@@ -139,6 +146,27 @@ $service = app(InvoiceService::class);   // outside controllers; app() alone ret
 - Autowiring resolves constructor parameters in this order: value passed in `make($class, ['name' => ...])` → registered class/interface → the parameter's default value → concrete class built recursively → `ContainerException` naming the class and parameter. Interfaces and abstract classes are never guessed. Cycles throw with the path.
 - `bind` = new instance per `make`; `singleton` = one per process; `instance` = ready object (fakes in tests). Tests that need isolation build `new Container()` or `Container::setInstance($c)` and restore in `finally`.
 - Keep the existing pattern for services (`?Repository $x = null` with `$x ?? new Repository()`): it keeps working with and without the container. Don't add `app()` calls deep inside services and repositories (service locator); ask for the dependency in the constructor instead.
+
+## Queue, cache, locks, scheduler and search
+
+Full guides: **`docs/filas-e-agendamento.md`** and **`docs/busca.md`**. Specs: `docs/superpowers/specs/2026-12-02-*`. Everything lives in the project's own database (no Redis yet), each backend using what that database does best (Postgres: `UNLOGGED` cache, `SKIP LOCKED` + `RETURNING`, `LISTEN`/`NOTIFY`, advisory locks, `tsvector`; MySQL: InnoDB, `SKIP LOCKED`, polling, `GET_LOCK`, `FULLTEXT`).
+
+**Pattern: Facade → Manager → contract → Adapter.** `Cache`, `Queue`, `Lock` are static facades; each gets its `CacheManager`/`QueueManager`/`LockManager` (singletons in `app/bindings.php`) which picks the adapter from `config('<area>.driver')` (`database` only; `redis` throws "ainda nao implementado") and, for `database`, from the connection's driver (`Postgres*`/`MySql*`). Contracts: `CacheStore`, `QueueDriver` + `ReservedJob`, `QueueWaiter`, `LockProvider`. **Backend SQL only inside the adapter** — never `if ($driver === 'pgsql')` elsewhere. Tests swap adapters with `Cache::swap()`, `Queue::swap($driver, $failedJobs)`, `Lock::swap()` and undo with `::reset()` in `finally`.
+
+```php
+Queue::push(new GenerateReportJob(['report_uuid' => $uuid]), 'reports', delay: 60);   // after commit if inside a transaction
+Mailer::queue((new InvoiceMail($invoice))->to($email));                                // built now, sent by the worker (queue "emails")
+Cache::remember('dashboard:totals', 600, fn () => $repo->totals());
+Lock::attempt('import:' . $uuid, fn () => $service->import($uuid));
+$search = Search::for('articles', $list->search());                                    // ['where', 'order', 'params'] or null
+```
+
+- **Jobs** extend `App\Queue\Job` (`$tries`, `$backoff`, `$timeout`, `handle()`, optional `failed()`), take a plain `array $data` in the constructor and are rebuilt with `new $class($data)` only if the class extends `Job`. Never `serialize()`/`unserialize()`: job data and cache values go through `App\Helpers\Json` (scalars and arrays only; objects throw). Pass public identifiers, not rows or secrets — the payload is stored in `jobs`/`failed_jobs`. Jobs must be idempotent.
+- `Queue::push()` defers through `Database::afterCommit()` (the queue connection's transaction): rolled back → no job. Use `afterCommit()` for any side effect that must not happen before the data exists.
+- `config('queue.retry_after')` (90 s) must be greater than every job's `$timeout`. Job reserved more times than `$tries` goes straight to `failed_jobs` (worker kept dying). `failed_jobs` is always in the database and stores the stack trace **without call arguments** (`FailedJobRepository::describe()`).
+- The worker never keeps a transaction open while a job runs. Waiting: dedicated `LISTEN jobs` connection on Postgres (breaks behind PgBouncer in transaction mode), polling with backoff on MySQL.
+- `schedule.php` (project root, same shape as `routes.php`) declares scheduled tasks; each runs inside `Lock::attempt('schedule:<name>')` unless `->allowOverlapping()`. Heavy work: `$schedule->job(...)` so the worker runs it.
+- MySQL `expires_at`/`available_at` columns are `DATETIME` (2038 gotcha); the cache table uses `utf8mb4_bin` so keys are case-sensitive. MySQL needs 8.0.1+ / MariaDB 10.6+ for `SKIP LOCKED` (`scripts/doctor.php` checks).
 
 ## Database connections
 
