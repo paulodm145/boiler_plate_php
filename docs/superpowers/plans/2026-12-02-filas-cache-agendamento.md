@@ -243,9 +243,9 @@ O driver tenta as filas na ordem recebida (prioridade).
 - `SendMailJob extends Job` com `$tries = 3`, `$backoff = [30, 120, 600]`; `handle()` lança se o transporte devolver `false`, para a fila tentar de novo
 - `Message::toArray()`/`fromArray()` com ida e volta exata (assunto, remetente, destinatários, html, texto, anexos)
 
-- [ ] **Step 1: Write the failing tests:** ida e volta de `Message` com anexo binário; `Mailer::queue()` grava um job na fila `emails` com a mensagem pronta; rodar `Worker::runNextJob()` com `Mailer::fake()` entrega a mesma mensagem; transporte que falha faz o job voltar (`released`); `Mailer::queue()` de um `Mailable` com endereço inválido devolve `false` e não enfileira.
-- [ ] **Step 2: Run e ver falhar. Step 3: Implement. Step 4: Run nos dois bancos.**
-- [ ] **Step 5: Commit** `feat(mail): adicionar envio de e-mail pela fila`.
+- [x] **Step 1: Write the failing tests:** ida e volta de `Message` com anexo binário; `Mailer::queue()` grava um job na fila `emails` com a mensagem pronta; rodar `Worker::runNextJob()` com `Mailer::fake()` entrega a mesma mensagem; transporte que falha faz o job voltar (`released`); `Mailer::queue()` de um `Mailable` com endereço inválido devolve `false` e não enfileira.
+- [x] **Step 2: Run e ver falhar. Step 3: Implement. Step 4: Run nos dois bancos.**
+- [x] **Step 5: Commit** `feat(mail): adicionar envio de e-mail pela fila`.
 
 ### Task 7: `App\Search` (migration 009)
 

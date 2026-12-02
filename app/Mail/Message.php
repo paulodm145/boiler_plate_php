@@ -41,6 +41,70 @@ final class Message
         $this->subject = self::oneLine($subject);
     }
 
+    /**
+     * Forma serializavel (JSON) para a fila: anexos viram conteudo em base64,
+     * inclusive os por caminho, lidos agora (o arquivo pode sumir antes do worker).
+     */
+    public function toArray(): array
+    {
+        $attachments = [];
+
+        foreach ($this->attachments as $attachment) {
+            if (isset($attachment['path'])) {
+                $content = @file_get_contents((string) $attachment['path']);
+
+                if ($content === false) {
+                    throw new InvalidArgumentException('Anexo nao encontrado: ' . basename((string) $attachment['path']));
+                }
+
+                $name = (string) ($attachment['name'] ?? basename((string) $attachment['path']));
+            } else {
+                $content = (string) ($attachment['content'] ?? '');
+                $name = (string) ($attachment['name'] ?? 'anexo');
+            }
+
+            $attachments[] = ['name' => $name, 'mime' => (string) ($attachment['mime'] ?? ''), 'content_base64' => base64_encode($content)];
+        }
+
+        return [
+            'to' => $this->to,
+            'cc' => $this->cc,
+            'bcc' => $this->bcc,
+            'reply_to' => $this->replyTo,
+            'subject' => $this->subject,
+            'html' => $this->html,
+            'text' => $this->text,
+            'attachments' => $attachments,
+        ];
+    }
+
+    /** Inverso de toArray(); os enderecos passam pela mesma validacao do construtor. */
+    public static function fromArray(array $data): self
+    {
+        $attachments = [];
+
+        foreach ((array) ($data['attachments'] ?? []) as $attachment) {
+            $content = base64_decode((string) ($attachment['content_base64'] ?? ''), true);
+
+            if ($content === false) {
+                throw new InvalidArgumentException('Anexo com base64 invalido.');
+            }
+
+            $attachments[] = ['content' => $content, 'name' => (string) ($attachment['name'] ?? 'anexo'), 'mime' => (string) ($attachment['mime'] ?? '')];
+        }
+
+        return new self(
+            (array) ($data['to'] ?? []),
+            (string) ($data['subject'] ?? ''),
+            (string) ($data['html'] ?? ''),
+            (string) ($data['text'] ?? ''),
+            (array) ($data['cc'] ?? []),
+            (array) ($data['bcc'] ?? []),
+            $data['reply_to'] ?? null,
+            $attachments
+        );
+    }
+
     /** Texto de cabecalho em uma linha so: \r e \n viram espaco. */
     public static function oneLine(string $value): string
     {

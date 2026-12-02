@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Core\Config;
 use App\Core\Logger;
+use App\Queue\Queue;
 
 /**
  * Envia Mailables pelo transporte da aplicacao:
@@ -32,6 +33,12 @@ final class Mailer
             return false;
         }
 
+        return self::sendMessage($message);
+    }
+
+    /** Envia uma mensagem ja montada (usado pelo SendMailJob). Nunca lanca. */
+    public static function sendMessage(Message $message): bool
+    {
         try {
             $sent = self::transport()->send($message);
         } catch (\Throwable $exception) {
@@ -43,6 +50,32 @@ final class Mailer
         }
 
         return $sent;
+    }
+
+    /**
+     * Monta o e-mail agora (template, enderecos, anexos) e deixa o envio para o
+     * worker, na fila $queue. false + warning no log se nao montar ou nao
+     * enfileirar. Dentro de uma transacao, o job so e gravado no commit.
+     */
+    public static function queue(Mailable $mail, string $queue = 'emails'): bool
+    {
+        try {
+            $data = $mail->build()->toArray();
+        } catch (\Throwable $exception) {
+            Logger::warning('E-mail nao montado', ['mail' => $mail::class, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
+
+        try {
+            Queue::push(new SendMailJob(['message' => $data]), $queue);
+        } catch (\Throwable $exception) {
+            Logger::warning('E-mail nao enfileirado', ['mail' => $mail::class, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
+
+        return true;
     }
 
     public static function useTransport(Transport $transport): void
