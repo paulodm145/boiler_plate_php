@@ -163,6 +163,22 @@ it('A19: reuso de refresh token ja rotacionado revoga a familia inteira e loga w
     assertContains('WARNING: refresh_token_reuse', tokenLog($s));
 });
 
+it('token revogado por logout ou pela queda da familia nao e reuso (log info, sem warning)', function (): void {
+    $s = tokenScenario();
+    $stolen = tokenLogin($s);
+    $legit = $s['service']->refresh($stolen->refreshToken)->data();
+    $s['service']->refresh($stolen->refreshToken);                 // reuso: 1 warning e a familia cai
+
+    assertSame('invalid_refresh', $s['service']->refresh($legit->refreshToken)->code());
+
+    $loggedOut = tokenLogin($s);
+    $s['service']->revokeAll(tokenClaims($s, $loggedOut));
+    assertSame('invalid_refresh', $s['service']->refresh($loggedOut->refreshToken)->code());
+
+    assertSame(1, substr_count(tokenLog($s), 'refresh_token_reuse'), 'so o reuso de verdade vira warning');
+    assertSame(2, substr_count(tokenLog($s), '"reason":"revoked"'));
+});
+
 it('reuso so derruba a propria familia (outro dispositivo segue valido)', function (): void {
     $s = tokenScenario();
     $phone = tokenLogin($s);

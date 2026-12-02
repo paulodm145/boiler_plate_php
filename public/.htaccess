@@ -10,6 +10,12 @@ ErrorDocument 403 /erro-acesso-negado
 
 RewriteEngine On
 
+# Apache em CGI/FastCGI (comum em hospedagem compartilhada) descarta o
+# cabecalho Authorization; isto o repassa ao PHP para o Bearer da API (ADR 0001).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/xml application/javascript application/json image/svg+xml
 </IfModule>

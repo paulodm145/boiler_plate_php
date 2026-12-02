@@ -192,6 +192,7 @@ O encoder não aceita header customizado.
 19. **A18 — Rotação obrigatória:** cada `refresh` revoga o token usado (`revoked_at`, `replaced_by_id`) e emite um novo da mesma `family_id`. Tudo numa transação (`Database::transaction()`) com **`SELECT ... FOR UPDATE`** na linha (MySQL InnoDB e PostgreSQL), então duas requisições simultâneas com o mesmo token não geram dois pares.
 20. **A19 — Reuso detectado:** um token já rotacionado ou revogado que volte a ser usado revoga **a família inteira** e gera `Logger::warning('refresh_token_reuse', ['family' => ..., 'user' => <uuid>])`. A resposta é o 401 genérico.
 21. O novo token da rotação ganha `JWT_REFRESH_TTL` inteiro (janela deslizante). Um token rotacionado que já venceu só é rejeitado como vencido.
+    - **Reuso** é só o token **rotacionado** (`replaced_by_id` preenchido) usado de novo: a família cai e o log registra `warning`. Um token revogado por logout, logout geral ou queda da família (`replaced_by_id` nulo) é recusado com log `info` (`reason: revoked`), sem alarme falso de roubo. A distinção apareceu no teste ponta a ponta.
 
 ```php
 $result = $this->db->transaction(function () use ($hash) {
@@ -243,6 +244,11 @@ throw new ApiException('unauthenticated', 401, '', [], ['WWW-Authenticate' => 'B
 | `POST /api/v1/auth/refresh` | `api-refresh:<ip>` | 30 por 15 min |
 
 O e-mail entra na chave como hash, para não gravar dado pessoal em `rate_limits`. Ao estourar o limite: 429 `too_many_requests` + `Retry-After`. Usa `hit()` (atômico), nunca `tooManyAttempts()` antes. O IP é o `REMOTE_ADDR`, como no login do painel.
+
+### Infraestrutura HTTP
+
+- Apache em CGI/FastCGI (comum em hospedagem compartilhada) descarta `Authorization`. Por isso, os dois `.htaccess` repassam o cabeçalho (`E=HTTP_AUTHORIZATION`), e o middleware lê `HTTP_AUTHORIZATION` ou `REDIRECT_HTTP_AUTHORIZATION`.
+- CORS **desligado**: a API atende o próprio domínio e clientes nativos. Liberar outra origem exige um novo ADR, porque muda o modelo de CSRF do cookie web.
 
 ### Armazenamento no cliente
 

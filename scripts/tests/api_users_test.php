@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Controllers\Api\V1\UserController as ApiUserController;
 use App\Core\Middleware\Api\Authenticate;
-use App\Core\Router;
 use App\Repositories\UserRepository;
 use App\Services\User\UserService;
 use App\Validation\ValidationException;
@@ -59,21 +58,23 @@ function apiCall(callable $action): array
     return [http_response_code(), $raw === '' ? null : json_decode($raw, true)];
 }
 
-it('Authenticate nega por padrao com 401 unauthenticated', function (): void {
-    [$status, $body] = apiCall(function (): void {
-        assertSame(Router::HALT, (new Authenticate())->handle([]));
-    });
+it('Authenticate sem Authorization responde 401 unauthenticated', function (): void {
+    unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
 
-    assertSame(401, $status);
-    assertSame('unauthenticated', $body['error']['code']);
+    try {
+        (new Authenticate())->handle([]);
+        throw new RuntimeException('esperava ApiException');
+    } catch (\App\Http\Api\ApiException $error) {
+        assertSame([401, 'unauthenticated'], [$error->status(), $error->code()]);
+    }
 });
 
 it('sessao de admin logado nao autentica a API', function (): void {
     $_SESSION['user'] = ['uuid' => 'admin', 'name' => 'Admin'];
+    unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
 
     try {
-        [$status] = apiCall(fn () => (new Authenticate())->handle([]));
-        assertSame(401, $status);
+        assertThrows(fn () => (new Authenticate())->handle([]));
         assertSame(null, Authenticate::user());
     } finally {
         unset($_SESSION['user']);

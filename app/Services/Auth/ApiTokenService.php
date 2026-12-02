@@ -125,9 +125,17 @@ final class ApiTokenService
                 return self::invalidRefresh();
             }
 
-            if ($row['revoked_at'] !== null) {
+            if ($row['revoked_at'] !== null && $row['replaced_by_id'] !== null) {
+                // Ja rotacionado e usado de novo: alguem tem uma copia (roubo).
                 $this->refreshTokens->revokeFamily($row['family_id'], $now);
                 Logger::warning('refresh_token_reuse', $context);
+
+                return self::invalidRefresh();
+            }
+
+            if ($row['revoked_at'] !== null) {
+                // Revogado por logout, logout geral ou queda da familia: nao e reuso.
+                Logger::info('api_refresh_failed', ['reason' => 'revoked'] + $context);
 
                 return self::invalidRefresh();
             }

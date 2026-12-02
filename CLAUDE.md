@@ -132,14 +132,14 @@ Full guide — how to declare API routes, versioning, request/response formats, 
 - Use the real verb for each action (`get` read, `post` create → 201 + `Location`, `put`/`patch` update → 200, `delete` → 204) and the status-code table in `docs/api.md`; `ApiResponse::fromResult($result, ['code' => 409])` maps Service failures.
 - Responses: `{"data": ...}`, lists `{"data", "meta", "links"}` (`ApiResponse::paginated`), errors in the **single app-wide error format** `{"error": {"code", "message", "fields"?}, "request_id"}` — `ErrorPage`, validation 422, `JsonResponse`, the API and the `APP_DEBUG` error detail on `/api` all use it (only the `/install` wizard keeps its own JSON, read by its JS). `throw new ApiException(...)` from a controller **or a middleware** becomes that response.
 - Request body: `ApiRequest::json()` (400 `invalid_json`, 415 `unsupported_media_type`, handled by the Router).
-- `/api/*` has **no session, no cookie, no CSRF** and always answers JSON. Never read `Auth::user()` there (it would start a session).
-- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which **denies everything with 401 until JWT is implemented** (in progress). Public routes stay outside that group. CORS and per-client rate limits come with the authentication.
+- `/api/*` has **no session and no panel CSRF** and always answers JSON. Never read `Auth::user()` there (it would start a session). The only cookie is the web client's refresh token, on `/api/v1/auth` only (ADR 0001).
+- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which validates the JWT Bearer access token; inside, `Authenticate::user()` gives `uuid`/`name`/`email` and `Authenticate::claims()` the token claims; `Authenticate::scopes('x:y')` requires scopes (403). Public routes stay outside that group. Auth endpoints: `/api/v1/auth/{login,refresh,logout,logout-all}`. CORS is off (same origin + native clients); enabling it needs an ADR.
 - **JWT authentication follows `docs/adr/0001-autenticacao-jwt.md`** — its security rules are immutable (key decides the algorithm, closed header list, `typ: at+jwt`, opaque hashed refresh tokens with rotation + family revocation on reuse, `jti` denylist + `users.token_version`, uniform 401, nothing personal in the payload, `sub` = user uuid). Don't change JWT code against it; write a new ADR instead.
+- Never return the internal `id` or `password`; public identifiers only.
 
 ## Architecture decision records
 
 `docs/adr/` holds the ADRs (index in `docs/adr/README.md`). A decision that constrains future code gets an ADR **before** the code: ADR → tests reproducing its rules → implementation. Rules an ADR marks immutable change only through a superseding ADR.
-- Never return the internal `id` or `password`; public identifiers only.
 
 ## Frontend components & CSP
 

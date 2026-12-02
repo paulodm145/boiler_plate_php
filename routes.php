@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Controllers\AdminAuthController;
 use App\Controllers\AdminDesignSystemController;
+use App\Controllers\Api\V1\AuthController as ApiAuthController;
 use App\Controllers\Api\V1\StatusController as ApiStatusController;
 use App\Controllers\Api\V1\UserController as ApiUserController;
 use App\Controllers\AdminDashboardController;
@@ -54,16 +55,23 @@ return function (Router $router): void {
     $router->post('/admin/design-system/classic', [AdminDesignSystemController::class, 'submitClassic'], [VerifyCsrfToken::class, RequireAuth::class, RequireDevelopment::class]);
 
     // ---------------------------------------------------------------------
-    // API REST (docs/api.md). Tudo sob /api: sem sessao, sem cookie, sem CSRF,
+    // API REST (docs/api.md). Tudo sob /api: sem sessao, sem CSRF de sessao,
     // sempre JSON. A versao vai no caminho e e opcional: uma v2 e outro group()
     // ao lado deste, sem mexer na v1. Controllers em App\Controllers\Api\V1.
-    // Rotas que exigem login ficam no grupo do ApiAuthenticate, que hoje nega
-    // tudo com 401 (o JWT entra nele, numa leva propria).
+    // Rotas que exigem login ficam no grupo do ApiAuthenticate (JWT Bearer,
+    // docs/adr/0001-autenticacao-jwt.md). Unico cookie: o refresh token do
+    // cliente web, so em /api/v1/auth.
     // ---------------------------------------------------------------------
     $router->group('/api/v1', function (Router $api): void {
         $api->get('/status', [ApiStatusController::class, 'show']);
 
+        $api->post('/auth/login', [ApiAuthController::class, 'login']);
+        $api->post('/auth/refresh', [ApiAuthController::class, 'refresh']);
+
         $api->group('', function (Router $auth): void {
+            $auth->post('/auth/logout', [ApiAuthController::class, 'logout']);
+            $auth->post('/auth/logout-all', [ApiAuthController::class, 'logoutAll']);
+
             $auth->get('/users', [ApiUserController::class, 'index']);
             $auth->post('/users', [ApiUserController::class, 'store']);
             $auth->get('/users/{userUuid}', [ApiUserController::class, 'show']);

@@ -9,23 +9,26 @@ use App\Core\Jwt\Exception\JwtConfigurationException;
 /**
  * Configuracao validada do JWT (config/jwt.php, que le o .env). Qualquer valor
  * ausente ou inseguro lanca JwtConfigurationException: sem config valida,
- * nenhum token e emitido nem aceito.
+ * nenhum token e emitido nem aceito. Propriedades readonly uma a uma (e nao
+ * readonly class) por causa do cache estatico de current().
  */
-final readonly class JwtConfig
+final class JwtConfig
 {
+    private static ?self $current = null;
+
     public const DEFAULT_ACCESS_TTL = 600;
     public const DEFAULT_REFRESH_TTL = 1209600;
     public const DEFAULT_LEEWAY = 30;
     private const MAX_LEEWAY = 300;
 
     public function __construct(
-        public Algorithm $algorithm,
-        public KeySet $keys,
-        public string $issuer,
-        public string $audience,
-        public int $accessTtl = self::DEFAULT_ACCESS_TTL,
-        public int $refreshTtl = self::DEFAULT_REFRESH_TTL,
-        public int $leeway = self::DEFAULT_LEEWAY,
+        public readonly Algorithm $algorithm,
+        public readonly KeySet $keys,
+        public readonly string $issuer,
+        public readonly string $audience,
+        public readonly int $accessTtl = self::DEFAULT_ACCESS_TTL,
+        public readonly int $refreshTtl = self::DEFAULT_REFRESH_TTL,
+        public readonly int $leeway = self::DEFAULT_LEEWAY,
     ) {
         if ($keys->active()->algorithm !== $algorithm) {
             throw new JwtConfigurationException('JWT: a chave ativa nao usa o algoritmo de JWT_ALGORITHM.');
@@ -42,6 +45,23 @@ final readonly class JwtConfig
         if ($leeway < 0 || $leeway > self::MAX_LEEWAY) {
             throw new JwtConfigurationException('JWT: JWT_LEEWAY deve ficar entre 0 e ' . self::MAX_LEEWAY . ' segundos.');
         }
+    }
+
+    /**
+     * Config do app (config/jwt.php), carregada uma vez por requisicao. So e
+     * chamada por quem precisa de token: o painel funciona sem JWT configurado.
+     *
+     * @throws JwtConfigurationException
+     */
+    public static function current(): self
+    {
+        return self::$current ??= self::fromArray(require dirname(__DIR__, 3) . '/config/jwt.php');
+    }
+
+    /** So para testes: fixa (ou limpa, com null) a config de current(). */
+    public static function setCurrent(?self $config): void
+    {
+        self::$current = $config;
     }
 
     /** @param array<string, mixed> $config o array devolvido por config/jwt.php */
