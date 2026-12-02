@@ -14,6 +14,12 @@ ErrorDocument 403 /erro-acesso-negado
 
 RewriteEngine On
 
+# Apache em CGI/FastCGI (comum em hospedagem compartilhada) descarta o
+# cabecalho Authorization; isto o repassa ao PHP para o Bearer da API (ADR 0001).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+
 RewriteRule ^(\.env|\.env\.install)$ - [F,L]
 RewriteRule ^(app|config|database|scripts|storage|lib|docs|docker)/ - [F,L]
 # Quando o document root e a raiz do projeto (hospedagem compartilhada),

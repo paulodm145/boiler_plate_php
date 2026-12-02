@@ -121,7 +121,7 @@ function testDatabaseName(): string
 
 /**
  * Nova conexao com o banco de teste, sem apagar nada (para testes que precisam
- * de duas sessoes ao mesmo tempo, como locks e fila).
+ * de duas sessoes ao mesmo tempo, como locks, fila e SELECT ... FOR UPDATE).
  */
 function testConnection(): Database
 {
@@ -158,21 +158,9 @@ function testDatabase(): Database
         exit(1);
     }
 
-    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
-    $setting = static fn (string $test, string $fallback, string $default): string
-        => getenv($test) ?: (string) Env::get($fallback, $default);
-
-    $pdo = Connector::connect([
-        'driver' => $driver,
-        'host' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
-        'port' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
-        'database' => $name,
-        'username' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
-        'password' => $setting('TEST_DB_PASSWORD', 'DB_PASSWORD', ''),
-        'charset' => (string) Env::get('DB_CHARSET', 'utf8mb4'),
-    ]);
-
-    $database = new Database($pdo, $driver);
+    $database = testConnection();
+    $driver = $database->driver();
+    $pdo = $database->pdo();
     $dialect = $database->dialect();
 
     // O usuario do banco nao tem CREATE DATABASE neste ambiente, entao o schema
@@ -283,6 +271,12 @@ require_once __DIR__ . '/tests/pagination_test.php';
 require_once __DIR__ . '/tests/user_service_test.php';
 require_once __DIR__ . '/tests/user_requests_test.php';
 require_once __DIR__ . '/tests/api_users_test.php';
+require_once __DIR__ . '/tests/jwt_keys_test.php';
+require_once __DIR__ . '/tests/jwt_attacks_test.php';
+require_once __DIR__ . '/tests/jwt_repositories_test.php';
+require_once __DIR__ . '/tests/api_token_service_test.php';
+require_once __DIR__ . '/tests/api_auth_test.php';
+require_once __DIR__ . '/tests/jwt_key_generator_test.php';
 
 foreach ($GLOBALS['test_temp_dirs'] as $dir) {
     removeDir($dir);

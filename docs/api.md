@@ -2,10 +2,10 @@
 
 Tudo que fica sob `/api` é API. Toda rota de API:
 - responde **sempre em JSON**, inclusive os erros;
-- **não usa sessão nem cookie** e não passa por CSRF;
+- **não usa sessão** nem o CSRF do painel; o único cookie é o refresh token do cliente web, só em `/api/v1/auth` (veja [Autenticação](#autenticacao));
 - segue os verbos e os status codes do REST.
 
-A autenticação (JWT) ainda não existe: as rotas que exigem login respondem **401** até ela chegar (veja [Autenticação](#autenticacao)).
+As rotas que exigem login usam **JWT Bearer**. As regras de segurança são imutáveis e estão em [`docs/adr/0001-autenticacao-jwt.md`](adr/0001-autenticacao-jwt.md).
 
 ## Rotas de API
 
@@ -115,7 +115,9 @@ Em qualquer ponto (controller, Service chamado por ele ou **middleware**, como a
 | DELETE (ou ação sem corpo) com sucesso | 204 | — |
 | JSON malformado | 400 | `invalid_json` |
 | Sem autenticação ou token inválido | 401 + `WWW-Authenticate: Bearer` | `unauthenticated` |
-| Autenticado, sem permissão | 403 | `forbidden` |
+| Login com e-mail ou senha errados | 401 | `invalid_credentials` |
+| Refresh token inválido, vencido ou revogado | 401 | `invalid_refresh` |
+| Autenticado, sem permissão (ou sem o escopo) | 403 | `forbidden` |
 | Recurso ou rota inexistente | 404 | `not_found` |
 | Método não suportado pela rota | 405 + `Allow` | `method_not_allowed` |
 | Conflito de estado (o Service recusou) | 409 | o código do Service |
@@ -126,11 +128,41 @@ Em qualquer ponto (controller, Service chamado por ele ou **middleware**, como a
 
 ## Autenticação
 
-`App\Core\Middleware\Api\Authenticate` é o **encaixe** da autenticação. Hoje ele **nega tudo** com 401, para que nenhuma rota que exige login fique aberta enquanto a autenticação não existe. A sessão do painel admin **não vale** na API.
+Resumo do uso. Os porquês e as regras que não podem mudar estão no [ADR 0001](adr/0001-autenticacao-jwt.md).
 
-Quando o JWT for implementado, só esse middleware muda: ele lê `Authorization: Bearer <token>`, valida, guarda o usuário (`Authenticate::user()`) e deixa a requisição seguir. A rota pública fica fora do grupo autenticado, e a rota protegida fica dentro.
+| Rota | Autenticação | O que faz |
+|---|---|---|
+| `POST /api/v1/auth/login` | pública | `{email, password, client?}` → access token (10 min) + refresh token (14 dias) |
+| `POST /api/v1/auth/refresh` | pública | troca o refresh token por um par novo; o refresh token usado deixa de valer |
+| `POST /api/v1/auth/logout` | Bearer | encerra este access token na hora e revoga a família do refresh token enviado |
+| `POST /api/v1/auth/logout-all` | Bearer | derruba todas as sessões da API do usuário (todos os dispositivos) |
 
-CORS e limite de requisições por cliente vêm junto com a autenticação.
+- **Rotas protegidas** ficam no grupo do `App\Core\Middleware\Api\Authenticate` em `routes.php`. Dentro delas, `Authenticate::user()` devolve `uuid`, `name` e `email` (nunca o `id`), e `Authenticate::claims()` devolve as claims do token. A sessão do painel **não vale** na API.
+- **Toda falha de token** responde o mesmo 401 (`unauthenticated`), sem dizer o motivo: sem header, malformado, assinatura, expirado, revogado, senha trocada ou usuário excluído. O motivo vai só para o log (`api_token_rejected`), sem o token.
+- **Escopos (opcional):** `[Authenticate::scopes('users:write')]` na rota. Sem o escopo, a resposta é 403 com `WWW-Authenticate: Bearer error="insufficient_scope"`. Por padrão, o login não emite escopos.
+- **Cliente nativo/mobile** (`client` ausente ou `"native"`): o refresh token vem no corpo e volta no corpo do `refresh` (`{"refresh_token": "..."}`).
+- **Cliente web** (`"client": "web"`): o refresh token vai **só** no cookie `refresh_token` (`HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`). Todo uso do cookie (`refresh`, `logout`) exige o cabeçalho `Origin` igual ao de `APP_URL` **e** `X-Requested-With: fetch`; sem os dois, a resposta é 403. Guarde o access token **em memória**, nunca em `localStorage`.
+- **Senha trocada** (admin, perfil ou recuperação) ou **logout-all**: todos os access e refresh tokens anteriores param de valer na hora (`users.token_version`).
+- **Limites:** login com 5 tentativas a cada 15 min por IP + e-mail e 30 a cada 15 min por IP; refresh com 30 a cada 15 min por IP. Ao estourar, 429 com `Retry-After`.
+- **Configuração** (`.env`): `JWT_ALGORITHM`, `JWT_ACTIVE_KID`, `JWT_KEYS`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` e `JWT_LEEWAY`. Gere a chave com `php scripts/jwt_generate_key.php`. Sem configuração válida, as rotas protegidas respondem 500 e o log registra `critical`; o painel continua funcionando.
+- **Hospedagem com Apache em CGI/FastCGI:** os dois `.htaccess` repassam o cabeçalho `Authorization` para o PHP. Sem isso, todo token chegaria vazio.
+
+```bash
+# Login (cliente nativo)
+curl -s -X POST http://localhost:8002/api/v1/auth/login -H 'Content-Type: application/json' \
+     -d '{"email":"ana@exemplo.com","password":"..."}'
+# {"data":{"token_type":"Bearer","access_token":"eyJ...","expires_in":600,"refresh_token":"...","refresh_expires_in":1209600}}
+
+curl -s http://localhost:8002/api/v1/users -H 'Authorization: Bearer eyJ...'
+
+# Renovar: o refresh token antigo deixa de valer (usar de novo derruba a sessão inteira)
+curl -s -X POST http://localhost:8002/api/v1/auth/refresh -H 'Content-Type: application/json' -d '{"refresh_token":"..."}'
+
+# Cliente web (fetch): credentials para o cookie, e os dois cabeçalhos anti-CSRF
+# fetch('/api/v1/auth/refresh', {method: 'POST', credentials: 'same-origin', headers: {'X-Requested-With': 'fetch'}})
+```
+
+CORS não está habilitado: a API atende o próprio domínio e clientes nativos. Liberar outras origens é uma decisão de cada projeto e pede um ADR.
 
 ## Exemplos com curl
 

@@ -124,7 +124,7 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Never read the `.env` outside `config/`.** Each `config/<name>.php` returns an array and is the only place that calls `Env::get()`, converting to the right type there (`'debug' => Env::get('APP_DEBUG', 'false') === 'true'`). Everything else reads `config('app.url')` / `Config::get('mail.smtp.host', '')` (dot notation; the file is read once per process). `scripts/tests/env_usage_test.php` fails the suite if `Env::get`, `getenv` or `$_ENV[` shows up in `app/`, `public/` or `routes.php`. New setting: add the variable to `.env.example`, read it in the matching `config/*.php` (create one per area: `cache.php`, `queue.php`...), use `config()` in code. Tests change values with `Config::set('mail.transport', 'log')` and undo with `Config::reset('mail')` in a `finally` (never `putenv`). `Env::load()` resets the config cache, because `ErrorHandler` reads config before the `.env` is loaded.
 
-Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`).
+Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`).
 
 **DI container (`App\Core\Container`)**, small and explicit:
 
@@ -187,9 +187,14 @@ Full guide — how to declare API routes, versioning, request/response formats, 
 - Use the real verb for each action (`get` read, `post` create → 201 + `Location`, `put`/`patch` update → 200, `delete` → 204) and the status-code table in `docs/api.md`; `ApiResponse::fromResult($result, ['code' => 409])` maps Service failures.
 - Responses: `{"data": ...}`, lists `{"data", "meta", "links"}` (`ApiResponse::paginated`), errors in the **single app-wide error format** `{"error": {"code", "message", "fields"?}, "request_id"}` — `ErrorPage`, validation 422, `JsonResponse`, the API and the `APP_DEBUG` error detail on `/api` all use it (only the `/install` wizard keeps its own JSON, read by its JS). `throw new ApiException(...)` from a controller **or a middleware** becomes that response.
 - Request body: `ApiRequest::json()` (400 `invalid_json`, 415 `unsupported_media_type`, handled by the Router).
-- `/api/*` has **no session, no cookie, no CSRF** and always answers JSON. Never read `Auth::user()` there (it would start a session).
-- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which **denies everything with 401 until JWT is implemented** (separate task by the owner). Public routes stay outside that group. CORS and per-client rate limits come with the authentication.
+- `/api/*` has **no session and no panel CSRF** and always answers JSON. Never read `Auth::user()` there (it would start a session). The only cookie is the web client's refresh token, on `/api/v1/auth` only (ADR 0001).
+- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which validates the JWT Bearer access token; inside, `Authenticate::user()` gives `uuid`/`name`/`email` and `Authenticate::claims()` the token claims; `Authenticate::scopes('x:y')` requires scopes (403). Public routes stay outside that group. Auth endpoints: `/api/v1/auth/{login,refresh,logout,logout-all}`. CORS is off (same origin + native clients); enabling it needs an ADR.
+- **JWT authentication follows `docs/adr/0001-autenticacao-jwt.md`** — its security rules are immutable (key decides the algorithm, closed header list, `typ: at+jwt`, opaque hashed refresh tokens with rotation + family revocation on reuse, `jti` denylist + `users.token_version`, uniform 401, nothing personal in the payload, `sub` = user uuid). Don't change JWT code against it; write a new ADR instead.
 - Never return the internal `id` or `password`; public identifiers only.
+
+## Architecture decision records
+
+`docs/adr/` holds the ADRs (index in `docs/adr/README.md`). A decision that constrains future code gets an ADR **before** the code: ADR → tests reproducing its rules → implementation. Rules an ADR marks immutable change only through a superseding ADR.
 
 ## Frontend components & CSP
 
