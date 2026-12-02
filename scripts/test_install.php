@@ -244,6 +244,7 @@ require_once __DIR__ . '/tests/jwt_attacks_test.php';
 require_once __DIR__ . '/tests/jwt_repositories_test.php';
 require_once __DIR__ . '/tests/api_token_service_test.php';
 require_once __DIR__ . '/tests/api_auth_test.php';
+require_once __DIR__ . '/tests/jwt_key_generator_test.php';
 
 foreach ($GLOBALS['test_temp_dirs'] as $dir) {
     removeDir($dir);

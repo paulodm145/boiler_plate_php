@@ -169,8 +169,8 @@ JWT_ALGORITHM=HS256                 # algoritmo exigido da chave ativa (checado 
 JWT_ACTIVE_KID=2026-12
 JWT_KEYS=2026-12:HS256:<base64url de 32+ bytes>,2026-06:HS256:<...>
 # Ed25519: <kid>:EdDSA:<base64url da chave secreta de 64 bytes>  (ou da pública de 32, só verificação)
-JWT_ISSUER=https://app.exemplo.com
-JWT_AUDIENCE=https://app.exemplo.com/api
+JWT_ISSUER=https://app.exemplo.com     # vazio = APP_URL
+JWT_AUDIENCE=https://app.exemplo.com/api # vazio = APP_URL/api
 JWT_ACCESS_TTL=600
 JWT_REFRESH_TTL=1209600
 JWT_LEEWAY=30
