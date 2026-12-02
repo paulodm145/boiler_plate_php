@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Core\Config;
 use App\Database\Dialect\Dialect;
 use App\Database\Dialect\MySqlDialect;
 use App\Database\Dialect\PostgresDialect;
@@ -83,6 +84,7 @@ class Database
     {
         self::$connections = [];
         self::$config = null;
+        Config::reset('database');
     }
 
     /** Usa esta configuracao no lugar de config/database.php (para os testes); null volta ao arquivo. */
@@ -209,7 +211,7 @@ class Database
     private static function config(): array
     {
         if (self::$config === null) {
-            $config = self::$configOverride ?? require dirname(__DIR__, 2) . '/config/database.php';
+            $config = self::$configOverride ?? Config::get('database', []);
             self::$config = is_array($config) ? $config : [];
         }
 

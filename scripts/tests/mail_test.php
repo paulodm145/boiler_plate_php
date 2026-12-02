@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Config;
 use App\Core\Logger;
 use App\Mail\ArrayTransport;
 use App\Mail\LogTransport;
@@ -108,13 +109,13 @@ it('transporte que falha faz send devolver false e registrar warning', function 
 });
 
 it('MAIL_TRANSPORT=log escolhe o LogTransport', function (): void {
-    putenv('MAIL_TRANSPORT=log');
+    Config::set('mail.transport', 'log');
 
     try {
         Mailer::reset();
         assertTrue(Mailer::defaultTransport() instanceof LogTransport);
     } finally {
-        putenv('MAIL_TRANSPORT');
+        Config::reset('mail');
         Mailer::reset();
     }
 });

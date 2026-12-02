@@ -26,6 +26,10 @@ class Env
             $_ENV[$key] = $value;
             putenv($key . '=' . $value);
         }
+
+        // config/*.php le o .env: o que ja foi carregado antes (ex.: pelo
+        // ErrorHandler, que sobe antes do .env) ficou com os valores velhos.
+        Config::reset();
     }
 
     public static function get(string $key, ?string $default = null): ?string

@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Core\Env;
+use App\Core\Config;
 use App\Core\View;
 use App\Repositories\SettingRepository;
 
@@ -17,7 +17,7 @@ class HomeController
 
     public function index(): void
     {
-        $appUrl = rtrim((string) Env::get('APP_URL', ''), '/');
+        $appUrl = (string) Config::get('app.url', '');
 
         View::render('site/home', [
             'title' => $this->settings['site_name'],

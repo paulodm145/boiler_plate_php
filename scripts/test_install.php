@@ -173,6 +173,9 @@ function fixtureExec(Database $db, string $mysqlSql): void
 }
 
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
+require_once __DIR__ . '/tests/config_test.php';
+require_once __DIR__ . '/tests/env_usage_test.php';
+require_once __DIR__ . '/tests/container_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';

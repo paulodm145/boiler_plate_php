@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Config;
 use App\Core\Middleware\RequireDevelopment;
 use App\Core\Router;
 use App\Http\Requests\DesignSystemExampleRequest;
@@ -38,25 +39,18 @@ function validExample(array $changes = []): array
 }
 
 it('RequireDevelopment esconde a pagina em producao e libera fora dela', function (): void {
-    // Env::get le primeiro o $_ENV (que o .env preencheu); o teste troca o valor ali.
-    $original = $_ENV['APP_ENV'] ?? null;
-
     try {
-        $_ENV['APP_ENV'] = 'production';
+        Config::set('app.env', 'production');
         ob_start();
         $outcome = (new RequireDevelopment())->handle([]);
         ob_end_clean();
         assertSame(Router::HALT, $outcome);
         assertSame(404, http_response_code());
 
-        $_ENV['APP_ENV'] = 'local';
+        Config::set('app.env', 'local');
         assertSame(null, (new RequireDevelopment())->handle([]));
     } finally {
-        if ($original === null) {
-            unset($_ENV['APP_ENV']);
-        } else {
-            $_ENV['APP_ENV'] = $original;
-        }
+        Config::reset('app');
     }
 });
 
@@ -119,15 +113,18 @@ it('quantidade so tira o ponto do milhar: 1.234 vale 1234, 1.5 e recusado', func
 });
 
 it('producao reconhecida mesmo com maiuscula e espaco no .env', function (): void {
+    // A normalizacao fica em config/app.php: o teste passa pelo .env de verdade.
     $original = $_ENV['APP_ENV'] ?? null;
 
     try {
         foreach (['Production', ' production ', 'PRODUCTION'] as $value) {
             $_ENV['APP_ENV'] = $value;
+            Config::reset('app');
             assertTrue(RequireDevelopment::isProduction(), $value);
         }
 
         $_ENV['APP_ENV'] = 'local';
+        Config::reset('app');
         assertFalse(RequireDevelopment::isProduction());
     } finally {
         if ($original === null) {
@@ -135,5 +132,7 @@ it('producao reconhecida mesmo com maiuscula e espaco no .env', function (): voi
         } else {
             $_ENV['APP_ENV'] = $original;
         }
+
+        Config::reset('app');
     }
 });

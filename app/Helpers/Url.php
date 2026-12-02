@@ -2,13 +2,13 @@
 
 namespace App\Helpers;
 
-use App\Core\Env;
+use App\Core\Config;
 
-/** URLs absolutas a partir do APP_URL (links de e-mail, callback OAuth). */
+/** URLs absolutas a partir de config('app.url') (links de e-mail, callback OAuth). */
 class Url
 {
     public static function absolute(string $path): string
     {
-        return rtrim((string) Env::get('APP_URL', ''), '/') . $path;
+        return (string) Config::get('app.url', '') . $path;
     }
 }

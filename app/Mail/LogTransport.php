@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Core\Env;
+use App\Core\Config;
 use App\Core\Logger;
 
 /**
@@ -18,7 +18,7 @@ final class LogTransport implements Transport
     /** $revealSecrets: padrao APP_DEBUG=true (em dev o link do e-mail precisa ser clicavel). */
     public function __construct(?bool $revealSecrets = null)
     {
-        $this->revealSecrets = $revealSecrets ?? Env::get('APP_DEBUG', 'false') === 'true';
+        $this->revealSecrets = $revealSecrets ?? Config::get('app.debug', false) === true;
     }
 
     public function send(Message $message): bool

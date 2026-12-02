@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Core\Auth;
 use App\Core\Autoloader;
 use App\Core\ErrorPage;
+use App\Core\Config;
+use App\Core\Container;
 use App\Core\Env;
 use App\Core\ErrorHandler;
 use App\Core\InstallState;
@@ -28,8 +30,8 @@ require_once $rootPath . '/app/functions.php';
 ErrorHandler::register($rootPath);
 
 Env::load($rootPath . '/.env');
-Logger::configureFromEnv($rootPath);
-ErrorHandler::showErrorsOnScreen(Env::get('APP_DEBUG', 'false') === 'true');
+Logger::configureFromConfig($rootPath);
+ErrorHandler::showErrorsOnScreen(Config::get('app.debug', false) === true);
 
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
@@ -55,7 +57,12 @@ if ($requestPath === '/install' || strpos($requestPath, '/install/') === 0) {
     return;
 }
 
-$router = new Router();
+// Container de injecao de dependencia: registros em app/bindings.php. O Router
+// cria controllers e middlewares por ele.
+$container = Container::getInstance();
+(require $rootPath . '/app/bindings.php')($container);
+
+$router = new Router($container);
 (require $rootPath . '/routes.php')($router);
 
 $router->dispatch($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI']);
