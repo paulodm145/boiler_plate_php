@@ -1,6 +1,6 @@
 # ADR 0001 — Autenticação da API com JWT
 
-- **Status:** proposto (aguardando revisão do dono)
+- **Status:** aceito (2026-12-02)
 - **Data:** 2026-12-02
 - **Escopo:** somente `/api/*`. O painel (`/admin`) continua com sessão + CSRF.
 
@@ -43,8 +43,9 @@ app/Core/Jwt/                              infraestrutura pura, sem regra de neg
     TokenType.php                          enum: ACCESS = 'at+jwt'
     JwtKey.php, KeySet.php, JwtConfig.php
     JwtEncoder.php, JwtDecoder.php, Claims.php, Base64Url.php
-    Exception/                             InvalidTokenException, ExpiredTokenException,
-                                           JwtConfigurationException (estendem a base acima)
+    Exception/                             InvalidTokenException e ExpiredTokenException (estendem a base
+                                           acima); JwtConfigurationException estende RuntimeException,
+                                           de propósito: config ruim vira 500, nunca 401
 app/Services/Auth/ApiTokenService.php      emitir par, renovar (rotação), revogar, revogar todos
 app/Services/Auth/TokenPair.php            DTO readonly da resposta
 app/Repositories/RefreshTokenRepository.php

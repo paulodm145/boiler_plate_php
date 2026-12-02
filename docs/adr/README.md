@@ -8,4 +8,4 @@ Cada ADR registra uma decisão que o código deve seguir e o motivo dela. As reg
 
 | Nº | Título | Status |
 |---|---|---|
-| [0001](0001-autenticacao-jwt.md) | Autenticação da API com JWT | proposto |
+| [0001](0001-autenticacao-jwt.md) | Autenticação da API com JWT | aceito |
