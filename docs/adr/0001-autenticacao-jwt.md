@@ -211,7 +211,11 @@ $result = $this->db->transaction(function () use ($hash) {
 ### Revogação de access token
 
 22. **A20 — Denylist:** no `logout`, o `jti` do access token vai para a denylist até o seu `exp`, e o middleware consulta a denylist a cada requisição. **Redis ainda não existe no projeto** (fase futura), então a implementação é a tabela `revoked_access_tokens (jti PK, expires_at)` no banco principal, MySQL ou PostgreSQL, atrás da classe concreta `RevokedAccessTokenRepository` (`add(jti, expiresAt)`, `contains(jti)`, `pruneExpired()`). Quando houver Redis, entra uma classe com os mesmos métodos públicos e TTL = `exp - agora`, e este ADR é atualizado.
-23. **`token_version`:** `users.token_version INT NOT NULL DEFAULT 0` vai no access token como `ver`. O middleware já carrega o usuário pelo `sub` (precisa dele para `Authenticate::user()`) e rejeita quando `ver` não bate. **Troca de senha** (perfil, admin ou recuperação) e **logout geral** incrementam o `token_version` e revogam todos os refresh tokens do usuário. Isso invalida na hora todos os access tokens antigos, sem denylist. **Usuário excluído:** a FK com `ON DELETE CASCADE` apaga os refresh tokens, e o middleware não encontra o `sub`, então responde 401. O boilerplate não tem "desativar usuário". Um projeto que adicionar esse estado incrementa `token_version` ao desativar.
+23. **`token_version`:** `users.token_version INT NOT NULL DEFAULT 0` vai no access token como `ver`. O middleware já carrega o usuário pelo `sub` (precisa dele para `Authenticate::user()`) e rejeita quando `ver` não bate. **Troca de senha** (perfil, admin ou recuperação) e **logout geral** incrementam o `token_version`, o que invalida na hora todos os access tokens antigos, sem denylist. Como foi implementado:
+    - Na troca de senha, o incremento acontece **no mesmo `UPDATE` que grava a senha** (`UserRepository::update`/`updatePassword`). Assim, nenhum caminho de troca de senha, atual ou futuro, esquece de fazê-lo, e as telas de usuário não dependem da config do JWT.
+    - Cada refresh token guarda o `token_version` da emissão (`refresh_tokens.token_version`). No refresh, uma versão diferente da do usuário revoga a família e recusa o token. Na prática, todos os refresh tokens anteriores à troca de senha ficam revogados.
+    - O logout geral também revoga explicitamente todos os refresh tokens do usuário (`revokeAllForUser`).
+    - **Deploy por FTP:** as buscas usadas pelo login do painel (`findByEmail`, `findByUuid`, `find`) **não** leem `token_version`, porque o código chega antes da migration 008, e é o login do painel que roda `/admin/atualizar`. A API usa `findForTokenByUuid`/`findForTokenById`. Entre o upload e a migration, trocar senha falha até a migration rodar. **Usuário excluído:** a FK com `ON DELETE CASCADE` apaga os refresh tokens, e o middleware não encontra o `sub`, então responde 401. O boilerplate não tem "desativar usuário". Um projeto que adicionar esse estado incrementa `token_version` ao desativar.
 
 ### Respostas e logs
 
@@ -265,6 +269,7 @@ CREATE TABLE refresh_tokens (
     user_id INT UNSIGNED NOT NULL,
     token_hash CHAR(64) NOT NULL,
     family_id CHAR(36) NOT NULL,
+    token_version INT NOT NULL,                                      -- versão do usuário na emissão
     expires_at DATETIME NOT NULL,
     revoked_at DATETIME NULL,
     replaced_by_id INT UNSIGNED NULL,

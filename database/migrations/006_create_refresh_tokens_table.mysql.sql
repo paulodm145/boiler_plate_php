@@ -3,6 +3,7 @@ CREATE TABLE refresh_tokens (
     user_id INT UNSIGNED NOT NULL,
     token_hash CHAR(64) NOT NULL,
     family_id CHAR(36) NOT NULL,
+    token_version INT NOT NULL,
     expires_at DATETIME NOT NULL,
     revoked_at DATETIME NULL,
     replaced_by_id INT UNSIGNED NULL,

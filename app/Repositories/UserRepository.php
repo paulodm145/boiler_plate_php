@@ -86,7 +86,9 @@ class UserRepository extends Repository
         $passwordSql = '';
 
         if (trim((string) ($data['password'] ?? '')) !== '') {
-            $passwordSql = ', password = :password';
+            // Senha nova invalida os tokens da API ja emitidos (ADR 0001): a versao
+            // sobe no mesmo UPDATE, para nenhum caminho de troca de senha esquecer.
+            $passwordSql = ', password = :password, token_version = token_version + 1';
             $params['password'] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
         }
 
@@ -101,11 +103,44 @@ class UserRepository extends Repository
         $this->database->execute('DELETE FROM users WHERE id = :id', ['id' => $id]);
     }
 
+    /** Troca a senha e sobe token_version (invalida access e refresh tokens da API, ADR 0001). */
     public function updatePassword(int $id, string $plainPassword): void
     {
         $this->database->execute(
-            'UPDATE users SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+            'UPDATE users SET password = :password, token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
             ['password' => password_hash($plainPassword, PASSWORD_DEFAULT), 'id' => $id]
+        );
+    }
+
+    /*
+     * As buscas acima NAO leem token_version de proposito: no deploy por FTP o
+     * codigo chega antes da migration 008, e o login do painel (que roda a
+     * migration em /admin/atualizar) nao pode depender da coluna nova.
+     */
+
+    /** Usuario para a API (JWT): sem senha, com token_version. */
+    public function findForTokenByUuid(string $uuid): ?array
+    {
+        return $this->database->fetch(
+            'SELECT id, uuid, name, email, token_version FROM users WHERE uuid = :uuid LIMIT 1',
+            ['uuid' => $uuid]
+        );
+    }
+
+    public function findForTokenById(int $id): ?array
+    {
+        return $this->database->fetch(
+            'SELECT id, uuid, name, email, token_version FROM users WHERE id = :id LIMIT 1',
+            ['id' => $id]
+        );
+    }
+
+    /** Sobe token_version sem trocar a senha (logout de todos os dispositivos). */
+    public function incrementTokenVersion(int $id): void
+    {
+        $this->database->execute(
+            'UPDATE users SET token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+            ['id' => $id]
         );
     }
 

@@ -61,7 +61,7 @@ it('create grava so o hash e devolve o id; findByHash encontra', function (): vo
     $hash = jwtRepoHash();
     $family = Uuid::v4();
 
-    $id = $tokens->create($userId, $hash, $family, JWT_REPO_NOW + 1209600, JWT_REPO_NOW, 'Mozilla/5.0', '203.0.113.7');
+    $id = $tokens->create($userId, $hash, $family, 0, JWT_REPO_NOW + 1209600, JWT_REPO_NOW, 'Mozilla/5.0', '203.0.113.7');
     $row = $tokens->findByHash($hash);
 
     assertTrue($id > 0);
@@ -84,8 +84,8 @@ it('token_hash e unico', function (): void {
     $userId = jwtRepoUser($database);
     $hash = jwtRepoHash();
 
-    $tokens->create($userId, $hash, Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW);
-    assertThrows(fn () => $tokens->create($userId, $hash, Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW));
+    $tokens->create($userId, $hash, Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    assertThrows(fn () => $tokens->create($userId, $hash, Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW));
 });
 
 it('user agent e limpo e truncado; IP invalido vira null (LGPD: so o necessario)', function (): void {
@@ -93,14 +93,14 @@ it('user agent e limpo e truncado; IP invalido vira null (LGPD: so o necessario)
     $tokens = new RefreshTokenRepository($database);
     $userId = jwtRepoUser($database);
 
-    $id = $tokens->create($userId, jwtRepoHash(), Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW, "Navegador\r\nX-Injetado: 1" . str_repeat('á', 400), '999.1.1.1; DROP');
+    $id = $tokens->create($userId, jwtRepoHash(), Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW, "Navegador\r\nX-Injetado: 1" . str_repeat('á', 400), '999.1.1.1; DROP');
     $row = $database->fetch('SELECT user_agent, ip_address FROM refresh_tokens WHERE id = :id', ['id' => $id]);
 
     assertSame(255, mb_strlen($row['user_agent'], 'UTF-8'));
     assertFalse(str_contains($row['user_agent'], "\n"));
     assertSame(null, $row['ip_address']);
 
-    $ipv6 = $tokens->create($userId, jwtRepoHash(), Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW, null, '2001:db8::1');
+    $ipv6 = $tokens->create($userId, jwtRepoHash(), Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW, null, '2001:db8::1');
     assertSame('2001:db8::1', $database->fetch('SELECT ip_address FROM refresh_tokens WHERE id = :id', ['id' => $ipv6])['ip_address']);
 });
 
@@ -109,8 +109,8 @@ it('markRotated revoga e aponta o substituto uma unica vez', function (): void {
     $tokens = new RefreshTokenRepository($database);
     $userId = jwtRepoUser($database);
     $family = Uuid::v4();
-    $old = $tokens->create($userId, $oldHash = jwtRepoHash(), $family, JWT_REPO_NOW + 60, JWT_REPO_NOW);
-    $new = $tokens->create($userId, jwtRepoHash(), $family, JWT_REPO_NOW + 120, JWT_REPO_NOW);
+    $old = $tokens->create($userId, $oldHash = jwtRepoHash(), $family, 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $new = $tokens->create($userId, jwtRepoHash(), $family, 0, JWT_REPO_NOW + 120, JWT_REPO_NOW);
 
     assertTrue($tokens->markRotated($old, $new, JWT_REPO_NOW + 5));
     assertFalse($tokens->markRotated($old, $new, JWT_REPO_NOW + 6), 'segunda rotacao do mesmo token nao conta');
@@ -127,10 +127,10 @@ it('revokeFamily e revokeAllForUser so atingem o alvo e devolvem a contagem', fu
     $bia = jwtRepoUser($database, 'bia@exemplo.com');
     [$familyA, $familyB] = [Uuid::v4(), Uuid::v4()];
 
-    $tokens->create($ana, jwtRepoHash(), $familyA, JWT_REPO_NOW + 60, JWT_REPO_NOW);
-    $tokens->create($ana, jwtRepoHash(), $familyA, JWT_REPO_NOW + 60, JWT_REPO_NOW);
-    $tokens->create($ana, jwtRepoHash(), $familyB, JWT_REPO_NOW + 60, JWT_REPO_NOW);
-    $tokens->create($bia, $biaHash = jwtRepoHash(), Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($ana, jwtRepoHash(), $familyA, 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($ana, jwtRepoHash(), $familyA, 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($ana, jwtRepoHash(), $familyB, 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($bia, $biaHash = jwtRepoHash(), Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
 
     assertSame(2, $tokens->revokeFamily($familyA, JWT_REPO_NOW));
     assertSame(0, $tokens->revokeFamily($familyA, JWT_REPO_NOW), 'ja revogados nao contam de novo');
@@ -144,11 +144,11 @@ it('pruneExpired apaga fisicamente so os vencidos, inclusive os que substituiram
     $userId = jwtRepoUser($database);
     $family = Uuid::v4();
 
-    $old = $tokens->create($userId, jwtRepoHash(), $family, JWT_REPO_NOW - 10, JWT_REPO_NOW - 100);
-    $new = $tokens->create($userId, $keptHash = jwtRepoHash(), $family, JWT_REPO_NOW + 60, JWT_REPO_NOW - 100);
+    $old = $tokens->create($userId, jwtRepoHash(), $family, 0, JWT_REPO_NOW - 10, JWT_REPO_NOW - 100);
+    $new = $tokens->create($userId, $keptHash = jwtRepoHash(), $family, 0, JWT_REPO_NOW + 60, JWT_REPO_NOW - 100);
     $tokens->markRotated($old, $new, JWT_REPO_NOW - 50);
     // Substituto vencido apontado por um token ainda valido: FK ON DELETE SET NULL.
-    $expiredReplacement = $tokens->create($userId, jwtRepoHash(), $family, JWT_REPO_NOW - 1, JWT_REPO_NOW - 100);
+    $expiredReplacement = $tokens->create($userId, jwtRepoHash(), $family, 0, JWT_REPO_NOW - 1, JWT_REPO_NOW - 100);
     $database->execute('UPDATE refresh_tokens SET replaced_by_id = :r WHERE id = :id', ['r' => $expiredReplacement, 'id' => $new]);
 
     assertSame(2, $tokens->pruneExpired(JWT_REPO_NOW));
@@ -160,7 +160,7 @@ it('excluir o usuario apaga os refresh tokens dele (ON DELETE CASCADE)', functio
     $database = jwtRepoDatabase();
     $tokens = new RefreshTokenRepository($database);
     $userId = jwtRepoUser($database);
-    $tokens->create($userId, $hash = jwtRepoHash(), Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($userId, $hash = jwtRepoHash(), Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
 
     $database->execute('DELETE FROM users WHERE id = :id', ['id' => $userId]);
 
@@ -171,7 +171,7 @@ it('findByHashForUpdate trava a linha contra uma segunda sessao ate o fim da tra
     $database = jwtRepoDatabase();
     $tokens = new RefreshTokenRepository($database);
     $userId = jwtRepoUser($database);
-    $tokens->create($userId, $hash = jwtRepoHash(), Uuid::v4(), JWT_REPO_NOW + 60, JWT_REPO_NOW);
+    $tokens->create($userId, $hash = jwtRepoHash(), Uuid::v4(), 0, JWT_REPO_NOW + 60, JWT_REPO_NOW);
 
     $other = testConnection();
     $other->pdo()->exec($other->driver() === 'pgsql' ? "SET lock_timeout = '1s'" : 'SET SESSION innodb_lock_wait_timeout = 1');

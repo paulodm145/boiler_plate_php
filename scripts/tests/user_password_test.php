@@ -19,6 +19,7 @@ function usersFixture(): Database
             name VARCHAR(120) NOT NULL,
             email VARCHAR(180) NOT NULL UNIQUE,
             password VARCHAR(255) NOT NULL,
+            token_version INT NOT NULL DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'

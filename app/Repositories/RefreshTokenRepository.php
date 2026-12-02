@@ -7,32 +7,35 @@ namespace App\Repositories;
 /**
  * Refresh tokens opacos (ADR 0001). So o SHA-256 do token e gravado; quem
  * chama passa o hash, nunca o valor puro. Tempos entram como timestamp Unix
- * (vindos do Clock) e sao gravados em UTC.
+ * (vindos do Clock) e sao gravados em UTC. token_version e a versao do
+ * usuario na emissao: se a senha mudar depois, o token deixa de valer.
  *
- * Linhas devolvidas: id, user_id, family_id, expires_at, revoked_at,
+ * Linhas devolvidas: id, user_id, family_id, token_version, expires_at, revoked_at,
  * replaced_by_id (datas em texto UTC "Y-m-d H:i:s"; use expiresAt()).
  */
 class RefreshTokenRepository extends Repository
 {
-    private const COLUMNS = 'id, user_id, family_id, expires_at, revoked_at, replaced_by_id';
+    private const COLUMNS = 'id, user_id, family_id, token_version, expires_at, revoked_at, replaced_by_id';
     private const USER_AGENT_MAX = 255;
 
     public function create(
         int $userId,
         string $tokenHash,
         string $familyId,
+        int $tokenVersion,
         int $expiresAt,
         int $now,
         ?string $userAgent = null,
         ?string $ipAddress = null,
     ): int {
         $this->database->execute(
-            'INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at, user_agent, ip_address, created_at, updated_at)
-             VALUES (:user_id, :token_hash, :family_id, :expires_at, :user_agent, :ip_address, :created_at, :updated_at)',
+            'INSERT INTO refresh_tokens (user_id, token_hash, family_id, token_version, expires_at, user_agent, ip_address, created_at, updated_at)
+             VALUES (:user_id, :token_hash, :family_id, :token_version, :expires_at, :user_agent, :ip_address, :created_at, :updated_at)',
             [
                 'user_id' => $userId,
                 'token_hash' => $tokenHash,
                 'family_id' => $familyId,
+                'token_version' => $tokenVersion,
                 'expires_at' => self::utc($expiresAt),
                 'user_agent' => self::userAgent($userAgent),
                 'ip_address' => self::ipAddress($ipAddress),

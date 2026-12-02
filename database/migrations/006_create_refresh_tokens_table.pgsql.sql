@@ -3,6 +3,7 @@ CREATE TABLE refresh_tokens (
     user_id INT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     token_hash CHAR(64) NOT NULL,
     family_id CHAR(36) NOT NULL,
+    token_version INT NOT NULL,
     expires_at TIMESTAMP(0) NOT NULL,
     revoked_at TIMESTAMP(0) NULL,
     replaced_by_id INT NULL REFERENCES refresh_tokens (id) ON DELETE SET NULL,
