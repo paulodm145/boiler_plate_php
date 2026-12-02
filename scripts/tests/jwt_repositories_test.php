@@ -8,13 +8,13 @@ use App\Helpers\Uuid;
 use App\Repositories\RefreshTokenRepository;
 use App\Repositories\RevokedAccessTokenRepository;
 
-echo "\nJWT: migrations 006-008 e repositorios de refresh token e denylist (ADR 0001)\n";
+echo "\nJWT: migrations 010-012 e repositorios de refresh token e denylist (ADR 0001)\n";
 
 const JWT_REPO_NOW = 1_800_000_000;
 
 /**
  * Banco de testes com as migrations REAIS (nao um DDL copiado): assim o teste
- * tambem prova que 006-008 rodam no MySQL e no PostgreSQL.
+ * tambem prova que 010-012 rodam no MySQL e no PostgreSQL.
  */
 function jwtRepoDatabase(): Database
 {
@@ -45,7 +45,7 @@ function jwtRepoHash(): string
     return hash('sha256', random_bytes(32));
 }
 
-it('migrations 006-008 criam as tabelas e o token_version com padrao 0', function (): void {
+it('migrations 010-012 criam as tabelas e o token_version com padrao 0', function (): void {
     $database = jwtRepoDatabase();
     $userId = jwtRepoUser($database);
 

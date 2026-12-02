@@ -56,9 +56,9 @@ app/Http/Requests/Api/LoginRequest.php
 config/jwt.php                             lê o .env
 scripts/jwt_generate_key.php               gera chave HS256 ou par Ed25519 no formato do .env
 scripts/jwt_prune_tokens.php               apaga refresh tokens e entradas da denylist expirados
-database/migrations/006_create_refresh_tokens_table.{mysql,pgsql}.sql
-database/migrations/007_create_revoked_access_tokens_table.{mysql,pgsql}.sql
-database/migrations/008_add_token_version_to_users.{mysql,pgsql}.sql
+database/migrations/010_create_refresh_tokens_table.{mysql,pgsql}.sql
+database/migrations/011_create_revoked_access_tokens_table.{mysql,pgsql}.sql
+database/migrations/012_add_token_version_to_users.sql
 ```
 
 As "Actions" pedidas viram métodos de **um** Service (`issue`, `refresh`, `revoke`, `revokeAll`), seguindo o padrão de `App\Services\Auth\PasswordResetService`. Os repositórios são classes concretas, sem interface.
@@ -216,7 +216,7 @@ $result = $this->db->transaction(function () use ($hash) {
     - Na troca de senha, o incremento acontece **no mesmo `UPDATE` que grava a senha** (`UserRepository::update`/`updatePassword`). Assim, nenhum caminho de troca de senha, atual ou futuro, esquece de fazê-lo, e as telas de usuário não dependem da config do JWT.
     - Cada refresh token guarda o `token_version` da emissão (`refresh_tokens.token_version`). No refresh, uma versão diferente da do usuário revoga a família e recusa o token. Na prática, todos os refresh tokens anteriores à troca de senha ficam revogados.
     - O logout geral também revoga explicitamente todos os refresh tokens do usuário (`revokeAllForUser`).
-    - **Deploy por FTP:** as buscas usadas pelo login do painel (`findByEmail`, `findByUuid`, `find`) **não** leem `token_version`, porque o código chega antes da migration 008, e é o login do painel que roda `/admin/atualizar`. A API usa `findForTokenByUuid`/`findForTokenById`. Entre o upload e a migration, trocar senha falha até a migration rodar. **Usuário excluído:** a FK com `ON DELETE CASCADE` apaga os refresh tokens, e o middleware não encontra o `sub`, então responde 401. O boilerplate não tem "desativar usuário". Um projeto que adicionar esse estado incrementa `token_version` ao desativar.
+    - **Deploy por FTP:** as buscas usadas pelo login do painel (`findByEmail`, `findByUuid`, `find`) **não** leem `token_version`, porque o código chega antes da migration 012, e é o login do painel que roda `/admin/atualizar`. A API usa `findForTokenByUuid`/`findForTokenById`. Entre o upload e a migration, trocar senha falha até a migration rodar. **Usuário excluído:** a FK com `ON DELETE CASCADE` apaga os refresh tokens, e o middleware não encontra o `sub`, então responde 401. O boilerplate não tem "desativar usuário". Um projeto que adicionar esse estado incrementa `token_version` ao desativar.
 
 ### Respostas e logs
 
@@ -345,7 +345,7 @@ final class Clock
 1. Este ADR, `docs/adr/README.md` e o CLAUDE.md (**parar para revisão**).
 2. `Base64Url`, `Algorithm`, `TokenType`, `JwtKey`, `KeySet`, `JwtConfig`, `Clock`, exceções + testes.
 3. `JwtEncoder`, `JwtDecoder`, `Claims` + testes de ataque.
-4. Migrations 006–008, `RefreshTokenRepository`, `RevokedAccessTokenRepository` + testes.
+4. Migrations 010–012 (eram 006–008; renumeradas ao juntar a master, que ganhou 006–009), `RefreshTokenRepository`, `RevokedAccessTokenRepository` + testes.
 5. `ApiTokenService` (emissão, rotação, revogação, `token_version` nas trocas de senha) + testes.
 6. Middleware `Authenticate`, `AuthController`, `LoginRequest`, rotas, rate limit, cookie web + testes e `curl` ponta a ponta. Atualizar `docs/api.md`.
 7. `scripts/jwt_generate_key.php` e `scripts/jwt_prune_tokens.php`; `.env.example`.

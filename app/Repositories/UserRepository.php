@@ -114,7 +114,7 @@ class UserRepository extends Repository
 
     /*
      * As buscas acima NAO leem token_version de proposito: no deploy por FTP o
-     * codigo chega antes da migration 008, e o login do painel (que roda a
+     * codigo chega antes da migration 012, e o login do painel (que roda a
      * migration em /admin/atualizar) nao pode depender da coluna nova.
      */
 
