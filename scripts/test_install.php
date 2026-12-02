@@ -212,7 +212,11 @@ function runMigrationFixture(Database $db, string $logicalName): void
     $dir = dirname(__DIR__) . '/database/migrations/';
     $base = substr($logicalName, 0, -4);
     $path = is_file($dir . $base . '.' . $db->driver() . '.sql') ? $dir . $base . '.' . $db->driver() . '.sql' : $dir . $logicalName;
-    $db->pdo()->exec((string) file_get_contents($path));
+    $sql = (string) file_get_contents($path);
+
+    if (trim($sql) !== '') {
+        $db->pdo()->exec($sql);
+    }
 }
 
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
@@ -229,6 +233,7 @@ require_once __DIR__ . '/tests/queue_worker_test.php';
 require_once __DIR__ . '/tests/cron_expression_test.php';
 require_once __DIR__ . '/tests/schedule_test.php';
 require_once __DIR__ . '/tests/mail_queue_test.php';
+require_once __DIR__ . '/tests/search_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';

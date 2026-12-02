@@ -282,11 +282,11 @@ FULLTEXT INDEX articles_search_index (title, body)
 - Postgres: `where = 'search_vector @@ to_tsquery(\'portuguese\', f_unaccent(:search_query))'`, `order = 'ts_rank(search_vector, to_tsquery(...)) DESC'`, `params['search_query'] = 'palavra1:* & palavra2:*'` (dois placeholders no SQL, um por ocorrência)
 - MySQL: `where = 'MATCH(title, body) AGAINST(:search_query IN BOOLEAN MODE)'`, `order` com o mesmo `MATCH` e `:search_query2`, `params = '+palavra1* +palavra2*'`
 
-- [ ] **Step 1: Write the failing tests:** "Ação" encontra "acao" e "AÇÃO" nos dois bancos; prefixo ("relat" encontra "relatório"); duas palavras exigem as duas (AND); título pesa mais que corpo na ordem; os termos do Review Focus 5 não lançam erro e símbolos puros devolvem `null`; `terms()` limita a 10 palavras; tabela sem índice de busca no MySQL lança erro claro com o nome esperado do índice.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migration 009 e `docs/busca.md`** (DDL dos dois bancos, uso num repositório com `paginate`, gotcha do `innodb_ft_min_token_size`).
-- [ ] **Step 4: Implement. Step 5: Run nos dois bancos.**
-- [ ] **Step 6: Commit** `feat(search): adicionar busca textual com tsvector e FULLTEXT`.
+- [x] **Step 1: Write the failing tests:** "Ação" encontra "acao" e "AÇÃO" nos dois bancos; prefixo ("relat" encontra "relatório"); duas palavras exigem as duas (AND); título pesa mais que corpo na ordem; os termos do Review Focus 5 não lançam erro e símbolos puros devolvem `null`; `terms()` limita a 10 palavras; tabela sem índice de busca no MySQL lança erro claro com o nome esperado do índice.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migration 009 e `docs/busca.md`** (DDL dos dois bancos, uso num repositório com `paginate`, gotcha do `innodb_ft_min_token_size`).
+- [x] **Step 4: Implement. Step 5: Run nos dois bancos.**
+- [x] **Step 6: Commit** `feat(search): adicionar busca textual com tsvector e FULLTEXT`.
 
 ### Task 8: `scripts/doctor.php`, docs e mudança de premissa no CLAUDE.md
 
