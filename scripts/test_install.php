@@ -119,7 +119,11 @@ function testDatabaseName(): string
     return getenv('TEST_DB_DATABASE') ?: 'app_test';
 }
 
-function testDatabase(): Database
+/**
+ * Nova conexao ao banco de testes SEM apagar nada: para testes que precisam
+ * de uma segunda sessao (ex.: lock de SELECT ... FOR UPDATE).
+ */
+function testConnection(): Database
 {
     $name = testDatabaseName();
 
@@ -142,7 +146,21 @@ function testDatabase(): Database
         'charset' => (string) Env::get('DB_CHARSET', 'utf8mb4'),
     ]);
 
-    $database = new Database($pdo, $driver);
+    return new Database($pdo, $driver);
+}
+
+function testDatabase(): Database
+{
+    $name = testDatabaseName();
+
+    if (in_array($name, ['app', 'db', Env::get('DB_DATABASE')], true)) {
+        fwrite(STDERR, "RECUSADO: os testes nao podem rodar contra o banco {$name}.\n");
+        exit(1);
+    }
+
+    $database = testConnection();
+    $driver = $database->driver();
+    $pdo = $database->pdo();
     $dialect = $database->dialect();
 
     // O usuario do banco nao tem CREATE DATABASE neste ambiente, entao o schema
@@ -223,6 +241,7 @@ require_once __DIR__ . '/tests/user_requests_test.php';
 require_once __DIR__ . '/tests/api_users_test.php';
 require_once __DIR__ . '/tests/jwt_keys_test.php';
 require_once __DIR__ . '/tests/jwt_attacks_test.php';
+require_once __DIR__ . '/tests/jwt_repositories_test.php';
 
 foreach ($GLOBALS['test_temp_dirs'] as $dir) {
     removeDir($dir);
