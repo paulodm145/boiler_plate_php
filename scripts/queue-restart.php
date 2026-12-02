@@ -11,6 +11,6 @@ use App\Cache\Cache;
 
 require __DIR__ . '/bootstrap.php';
 
-Cache::put('queue:restart', time());
+Cache::put('queue:restart', microtime(true));
 
 echo "Sinal de reinicio enviado; os workers saem depois do job atual.\n";

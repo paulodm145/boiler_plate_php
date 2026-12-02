@@ -153,12 +153,11 @@ it('shouldStop: max_jobs, signal, max_time, memory e restart', function (): void
         $worker = workerFor(['--memory=1'], null, $clock);
         assertSame('memory', $worker->shouldStop());
 
-        $now = 2000;
         $worker = workerFor([], null, $clock);
-        Cache::put('queue:restart', 1999);
+        Cache::put('queue:restart', $worker->bootedAt() - 0.5);
         assertSame(null, $worker->shouldStop(), 'restart anterior ao inicio nao conta');
-        Cache::put('queue:restart', 2001);
-        assertSame('restart', $worker->shouldStop());
+        Cache::put('queue:restart', $worker->bootedAt() + 0.001);
+        assertSame('restart', $worker->shouldStop(), 'restart depois do inicio conta, mesmo no mesmo segundo');
     } finally {
         workerTestTeardown();
     }

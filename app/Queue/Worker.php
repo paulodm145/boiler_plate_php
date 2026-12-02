@@ -19,6 +19,7 @@ use Throwable;
 final class Worker
 {
     private int $startedAt;
+    private float $bootedAt;
     private int $handled = 0;
     private bool $stopRequested = false;
     private ?array $current = null;
@@ -33,6 +34,13 @@ final class Worker
     ) {
         $this->clock = $clock ?? static fn (): int => time();
         $this->startedAt = ($this->clock)();
+        $this->bootedAt = microtime(true);
+    }
+
+    /** Instante (microtime) em que o worker subiu; comparado com o sinal de queue-restart. */
+    public function bootedAt(): float
+    {
+        return $this->bootedAt;
     }
 
     /** Loop ate um motivo de parada. Codigo de saida: 0 parada normal, 1 erro. */
@@ -92,7 +100,10 @@ final class Worker
             $restartAt = null;
         }
 
-        if (is_int($restartAt) && $restartAt > $this->startedAt) {
+        // Microssegundos: um restart no mesmo segundo em que o worker subiu conta
+        // so se veio depois dele (com >= em segundos, o substituto sairia na hora
+        // e o Supervisor poderia marcar o processo como FATAL).
+        if ((is_int($restartAt) || is_float($restartAt)) && $restartAt > $this->bootedAt) {
             return 'restart';
         }
 

@@ -307,8 +307,8 @@ FULLTEXT INDEX articles_search_index (title, body)
 
 ### Task 9: Rodada final e PR
 
-- [ ] **Step 1:** instalação limpa pelo `/install` em MySQL e em Postgres (volumes zerados), com `worker` e `scheduler` de pé; `php scripts/doctor.php` verde nos dois.
-- [ ] **Step 2:** instalação MySQL existente (001 a 005 registradas) atualizada com `php scripts/migrate.php`: rodam só 006 a 009, e a 009 entra como `empty`.
-- [ ] **Step 3:** suíte completa nos dois bancos, resultado colado no PR.
-- [ ] **Step 4:** roteiro manual do Review Focus 1, 2 e 6 com dois workers (`docker compose up -d --scale worker=2`) e um job lento, registrado no PR.
-- [ ] **Step 5:** abrir o PR com a lista de "Decisões do Claude" da spec para o dono confirmar.
+- [x] **Step 1:** instalação limpa pelo `/install` em MySQL e em Postgres (volumes zerados), com `worker` e `scheduler` de pé; `php scripts/doctor.php` verde nos dois.
+- [x] **Step 2:** instalação MySQL existente (001 a 005 registradas) atualizada com `php scripts/migrate.php`: rodam só 006 a 009, e a 009 entra como `empty`.
+- [x] **Step 3:** suíte completa nos dois bancos, resultado colado no PR.
+- [x] **Step 4:** roteiro manual do Review Focus 1, 2 e 6 com dois workers (`docker compose up -d --scale worker=2`) e um job lento, registrado no PR.
+- [x] **Step 5:** abrir o PR com a lista de "Decisões do Claude" da spec para o dono confirmar.
