@@ -45,15 +45,14 @@ class Logger
         self::$retentionDone = false;
     }
 
-    public static function configureFromEnv(string $rootPath): void
+    /** Liga o Logger a partir de config/app.php e config/logging.php. */
+    public static function configureFromConfig(string $rootPath): void
     {
-        $default = Env::get('APP_DEBUG') === 'true' ? 'debug' : 'warning';
-
         self::configure(
             rtrim($rootPath, '/') . '/storage/logs',
-            Env::get('APP_ENV', 'production') ?: 'production',
-            strtolower(Env::get('LOG_LEVEL', $default) ?: $default),
-            (int) (Env::get('LOG_RETENTION_DAYS', '14') ?: 14)
+            (string) Config::get('app.env', 'production'),
+            (string) Config::get('logging.level', 'warning'),
+            (int) Config::get('logging.retention_days', 14)
         );
     }
 

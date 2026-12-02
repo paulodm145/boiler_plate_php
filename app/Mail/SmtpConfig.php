@@ -2,12 +2,12 @@
 
 namespace App\Mail;
 
-use App\Core\Env;
+use App\Core\Config;
 use App\Repositories\SettingRepository;
 
 /**
- * Configuracao do SMTP: tela de Configuracoes (tabela settings) com as variaveis
- * SMTP_* do .env por cima, campo a campo. SMTP_PASSWORD so vale junto com
+ * Configuracao do SMTP: tela de Configuracoes (tabela settings) com o bloco
+ * mail.smtp de config/mail.php (variaveis SMTP_* do .env) por cima, campo a campo. SMTP_PASSWORD so vale junto com
  * SMTP_HOST, e com ela a porta e a criptografia tambem saem do .env (padrao
  * 587/tls, nunca sem criptografia): quem edita a tela nao consegue mandar a
  * senha do .env para outro servidor.
@@ -15,18 +15,19 @@ use App\Repositories\SettingRepository;
 final class SmtpConfig
 {
     /**
-     * Variaveis do .env que, quando definidas, tem prioridade sobre os
-     * campos de SMTP da tela Configuracoes (tabela settings). Assim a senha
-     * do e-mail de producao fica so no .env do servidor, fora do banco.
+     * Chaves de config/mail.php (lidas das SMTP_* do .env) que, quando
+     * preenchidas, tem prioridade sobre os campos de SMTP da tela
+     * Configuracoes (tabela settings). Assim a senha do e-mail de producao
+     * fica so no .env do servidor, fora do banco.
      */
     public const ENV_KEYS = [
-        'smtp_host' => 'SMTP_HOST',
-        'smtp_port' => 'SMTP_PORT',
-        'smtp_encryption' => 'SMTP_ENCRYPTION',
-        'smtp_username' => 'SMTP_USERNAME',
-        'smtp_password' => 'SMTP_PASSWORD',
-        'smtp_from_address' => 'SMTP_FROM_ADDRESS',
-        'smtp_from_name' => 'SMTP_FROM_NAME',
+        'smtp_host' => 'mail.smtp.host',
+        'smtp_port' => 'mail.smtp.port',
+        'smtp_encryption' => 'mail.smtp.encryption',
+        'smtp_username' => 'mail.smtp.username',
+        'smtp_password' => 'mail.smtp.password',
+        'smtp_from_address' => 'mail.smtp.from_address',
+        'smtp_from_name' => 'mail.smtp.from_name',
     ];
 
     private function __construct()
@@ -83,8 +84,8 @@ final class SmtpConfig
     {
         $overrides = [];
 
-        foreach (self::ENV_KEYS as $settingKey => $envKey) {
-            $value = (string) Env::get($envKey, '');
+        foreach (self::ENV_KEYS as $settingKey => $configKey) {
+            $value = (string) Config::get($configKey, '');
 
             if ($value !== '') {
                 $overrides[$settingKey] = $value;

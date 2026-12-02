@@ -56,3 +56,24 @@ if (!function_exists('csp_nonce')) {
         return \App\Http\Csp::nonce();
     }
 }
+
+if (!function_exists('config')) {
+    /** Valor de config/*.php com notacao de ponto: config('app.url'), config('mail.smtp.host', ''). */
+    function config(string $key, mixed $default = null): mixed
+    {
+        return \App\Core\Config::get($key, $default);
+    }
+}
+
+if (!function_exists('app')) {
+    /**
+     * Container da aplicacao, ou um objeto resolvido por ele:
+     * app() devolve o Container; app(UserService::class) devolve o servico.
+     */
+    function app(?string $abstract = null, array $parameters = []): mixed
+    {
+        $container = \App\Core\Container::getInstance();
+
+        return $abstract === null ? $container : $container->make($abstract, $parameters);
+    }
+}

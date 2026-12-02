@@ -2,7 +2,7 @@
 
 namespace App\Services\Auth;
 
-use App\Core\Env;
+use App\Helpers\Url;
 use App\Mail\Mailer;
 use App\Mail\PasswordResetMail;
 use App\Repositories\PasswordResetRepository;
@@ -49,7 +49,7 @@ final class PasswordResetService
         $token = bin2hex(random_bytes(32));
         $this->resets->create($email, hash('sha256', $token), self::TOKEN_MINUTES);
 
-        $link = rtrim((string) Env::get('APP_URL', ''), '/') . '/admin/redefinir-senha/' . $token;
+        $link = Url::absolute('/admin/redefinir-senha/' . $token);
 
         Mailer::send((new PasswordResetMail($link, self::TOKEN_MINUTES))->to($email));
     }

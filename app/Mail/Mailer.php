@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Core\Env;
+use App\Core\Config;
 use App\Core\Logger;
 
 /**
@@ -66,7 +66,7 @@ final class Mailer
 
     public static function defaultTransport(): Transport
     {
-        $choice = strtolower((string) Env::get('MAIL_TRANSPORT', ''));
+        $choice = (string) Config::get('mail.transport', '');
 
         if ($choice === 'log') {
             return new LogTransport();

@@ -1,7 +1,6 @@
 <?php
 
 use App\Helpers\Asset;
-use App\Core\Env;
 use App\Helpers\Text;
 
 $siteName = $settings['site_name'] ?? 'App Boilerplate';
@@ -11,7 +10,7 @@ $ogType = $ogType ?? 'website';
 $robots = $robots ?? null;
 $metaDescription = Text::truncate($description ?? '', 155);
 
-$appUrl = rtrim((string) Env::get('APP_URL', ''), '/');
+$appUrl = (string) config('app.url', '');
 $pageUrl = $canonical ?? $appUrl;
 ?>
 <!doctype html>

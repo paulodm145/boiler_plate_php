@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Core\Config;
 use App\Core\Env;
 use App\Core\EnvWriter;
 use App\Core\InstallState;
@@ -319,6 +320,7 @@ class InstallController
     {
         Env::load($this->rootPath . '/.env');
         // A conexao e a config lidas antes do .env novo ficariam no banco antigo.
+        Config::reset();
         Database::reset();
         $_SESSION['install']['db_ok'] = true;
         $this->redirect('/install/migrate');
