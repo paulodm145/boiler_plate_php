@@ -133,7 +133,12 @@ Full guide — how to declare API routes, versioning, request/response formats, 
 - Responses: `{"data": ...}`, lists `{"data", "meta", "links"}` (`ApiResponse::paginated`), errors in the **single app-wide error format** `{"error": {"code", "message", "fields"?}, "request_id"}` — `ErrorPage`, validation 422, `JsonResponse`, the API and the `APP_DEBUG` error detail on `/api` all use it (only the `/install` wizard keeps its own JSON, read by its JS). `throw new ApiException(...)` from a controller **or a middleware** becomes that response.
 - Request body: `ApiRequest::json()` (400 `invalid_json`, 415 `unsupported_media_type`, handled by the Router).
 - `/api/*` has **no session, no cookie, no CSRF** and always answers JSON. Never read `Auth::user()` there (it would start a session).
-- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which **denies everything with 401 until JWT is implemented** (separate task by the owner). Public routes stay outside that group. CORS and per-client rate limits come with the authentication.
+- Routes that need a logged-in caller go inside the group protected by `App\Core\Middleware\Api\Authenticate`, which **denies everything with 401 until JWT is implemented** (in progress). Public routes stay outside that group. CORS and per-client rate limits come with the authentication.
+- **JWT authentication follows `docs/adr/0001-autenticacao-jwt.md`** — its security rules are immutable (key decides the algorithm, closed header list, `typ: at+jwt`, opaque hashed refresh tokens with rotation + family revocation on reuse, `jti` denylist + `users.token_version`, uniform 401, nothing personal in the payload, `sub` = user uuid). Don't change JWT code against it; write a new ADR instead.
+
+## Architecture decision records
+
+`docs/adr/` holds the ADRs (index in `docs/adr/README.md`). A decision that constrains future code gets an ADR **before** the code: ADR → tests reproducing its rules → implementation. Rules an ADR marks immutable change only through a superseding ADR.
 - Never return the internal `id` or `password`; public identifiers only.
 
 ## Frontend components & CSP
