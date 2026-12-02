@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use App\Core\Config;
 use App\Database\Dialect\Dialect;
 use App\Database\Dialect\MySqlDialect;
 use App\Database\Dialect\PostgresDialect;
@@ -83,6 +84,7 @@ class Database
     {
         self::$connections = [];
         self::$config = null;
+        Config::reset('database');
     }
 
     /** Usa esta configuracao no lugar de config/database.php (para os testes); null volta ao arquivo. */
@@ -170,6 +172,7 @@ class Database
             }
 
             $state->rollbackOnly = false;
+            $state->afterCommit = [];
 
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -186,6 +189,7 @@ class Database
 
         if ($state->rollbackOnly) {
             $state->rollbackOnly = false;
+            $state->afterCommit = [];
 
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -196,20 +200,46 @@ class Database
 
         $this->pdo->commit();
 
+        $callbacks = $state->afterCommit;
+        $state->afterCommit = [];
+
+        foreach ($callbacks as $callback) {
+            $callback();
+        }
+
         return $result;
+    }
+
+    /**
+     * Roda $fn depois do commit da transacao mais externa desta conexao (ou na
+     * hora, se nao houver transacao). No rollback, $fn e descartado. Usado para
+     * efeitos que nao podem acontecer antes dos dados existirem, como enfileirar
+     * um job que vai ler a linha recem-gravada.
+     */
+    public function afterCommit(callable $fn): void
+    {
+        $state = $this->transactionState();
+
+        if ($state->depth === 0) {
+            $fn();
+
+            return;
+        }
+
+        $state->afterCommit[] = $fn;
     }
 
     private function transactionState(): \stdClass
     {
         self::$transactions ??= new \WeakMap();
 
-        return self::$transactions[$this->pdo] ??= (object) ['depth' => 0, 'rollbackOnly' => false];
+        return self::$transactions[$this->pdo] ??= (object) ['depth' => 0, 'rollbackOnly' => false, 'afterCommit' => []];
     }
 
     private static function config(): array
     {
         if (self::$config === null) {
-            $config = self::$configOverride ?? require dirname(__DIR__, 2) . '/config/database.php';
+            $config = self::$configOverride ?? Config::get('database', []);
             self::$config = is_array($config) ? $config : [];
         }
 

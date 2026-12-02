@@ -23,7 +23,7 @@ class PdfDocument extends \FPDF
         $this->AliasNbPages('{nb}');
         $this->SetMargins(self::MARGIN, self::MARGIN, self::MARGIN);
         $this->SetAutoPageBreak(true, 15);
-        $this->SetCreator((string) (\App\Core\Env::get('APP_NAME') ?: 'App'), true);
+        $this->SetCreator((string) \App\Core\Config::get('app.name', 'App'), true);
     }
 
     /** Uma celula com texto em UTF-8 (mesmos parametros de FPDF::Cell). */

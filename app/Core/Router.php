@@ -27,6 +27,14 @@ class Router
     private string $groupPrefix = '';
     private array $groupMiddleware = [];
 
+    /** Cria controllers e middlewares (com injecao no construtor); null = Container::getInstance(). */
+    private ?Container $container;
+
+    public function __construct(?Container $container = null)
+    {
+        $this->container = $container;
+    }
+
     public function get(string $path, array $handler, array $middleware = []): void
     {
         $this->add('GET', $path, $handler, $middleware);
@@ -165,7 +173,7 @@ class Router
         }
 
         [$controllerClass, $action] = $result['handler'];
-        $controller = new $controllerClass();
+        $controller = $this->container()->make($controllerClass);
         $controller->$action(...$result['params']);
     }
 
@@ -192,7 +200,7 @@ class Router
         }
 
         foreach ($matchedRoute['middleware'] as $middlewareEntry) {
-            $middleware = is_string($middlewareEntry) ? new $middlewareEntry() : $middlewareEntry;
+            $middleware = is_string($middlewareEntry) ? $this->container()->make($middlewareEntry) : $middlewareEntry;
             $outcome = $middleware->handle($matchedRoute['namedParams']);
 
             if ($outcome === self::HALT) {
@@ -205,6 +213,11 @@ class Router
         }
 
         return $this->result('dispatch', $matchedRoute['handler'], $matchedRoute['params'], $matchedRoute['namedParams']);
+    }
+
+    private function container(): Container
+    {
+        return $this->container ?? Container::getInstance();
     }
 
     private function result(string $action, ?array $handler = null, array $params = [], array $namedParams = [], ?string $location = null): array

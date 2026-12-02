@@ -15,7 +15,7 @@ class ErrorHandler
 
     public static function register(string $rootPath): void
     {
-        Logger::configureFromEnv($rootPath);
+        Logger::configureFromConfig($rootPath);
 
         if (PHP_SAPI === 'cli') {
             $script = $_SERVER['argv'][0] ?? 'cli';
@@ -80,7 +80,7 @@ class ErrorHandler
             exit(1);
         }
 
-        if (Env::get('APP_DEBUG', 'false') === 'true' && PHP_SAPI !== 'cli') {
+        if (self::debugEnabled() && PHP_SAPI !== 'cli') {
             if (!headers_sent()) {
                 http_response_code(500);
             }
@@ -121,13 +121,24 @@ class ErrorHandler
             http_response_code(500);
         }
 
-        if (Env::get('APP_DEBUG', 'false') === 'true') {
+        if (self::debugEnabled()) {
             self::printDetail($error['message'] . "\nem " . $error['file'] . ':' . $error['line']);
 
             return;
         }
 
         ErrorPage::serverError();
+    }
+
+    // Erro durante o proprio carregamento da config (ex.: config/app.php
+    // quebrado) nao pode virar outro erro aqui: na duvida, sem detalhe.
+    private static function debugEnabled(): bool
+    {
+        try {
+            return Config::get('app.debug', false) === true;
+        } catch (Throwable $exception) {
+            return false;
+        }
     }
 
     private static function writeToStderr(string $text): void

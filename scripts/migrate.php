@@ -2,22 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Core\Autoloader;
-use App\Core\Env;
-use App\Core\ErrorHandler;
 use App\Core\Migrator;
 use App\Database\Database;
 
-$rootPath = dirname(__DIR__);
-
-require_once $rootPath . '/app/Core/Autoloader.php';
-
-$autoloader = new Autoloader($rootPath . '/app');
-$autoloader->register();
-require_once $rootPath . '/app/functions.php';
-
-Env::load($rootPath . '/.env');
-ErrorHandler::register($rootPath);
+$rootPath = require __DIR__ . '/bootstrap.php';
 
 $results = (new Migrator(Database::shared(), $rootPath . '/database/migrations'))->run();
 

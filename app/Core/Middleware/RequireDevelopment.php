@@ -2,7 +2,7 @@
 
 namespace App\Core\Middleware;
 
-use App\Core\Env;
+use App\Core\Config;
 use App\Core\ErrorPage;
 use App\Core\Router;
 
@@ -14,8 +14,8 @@ final class RequireDevelopment implements MiddlewareInterface
 {
     public static function isProduction(): bool
     {
-        // "Production", " production " (editado a mao) tambem contam: na duvida, esconde.
-        return strtolower(trim((string) Env::get('APP_ENV', ''))) === 'production';
+        // config/app.php ja normaliza ("Production", " production ") e assume producao sem APP_ENV.
+        return Config::get('app.env', 'production') === 'production';
     }
 
     public function handle(array $routeParams): ?string
