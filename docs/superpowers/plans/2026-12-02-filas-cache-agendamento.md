@@ -179,13 +179,13 @@ RETURNING id, queue, payload, attempts
 ```
 O driver tenta as filas na ordem recebida (prioridade).
 
-- [ ] **Step 0: `Database::afterCommit()`** com testes próprios (sem transação roda na hora; aninhada roda só no commit externo; rollback descarta) e commit separado `feat(database): adicionar afterCommit`.
-- [ ] **Step 1: Write the failing tests:** `push` grava payload JSON com `job`, `data` e `uuid`; `delay` define `available_at` no futuro e o job não é reservado antes; `reserve` respeita a ordem das filas; **concorrência:** conexão A abre transação e reserva com o SQL do driver sem commitar, conexão B reserva e recebe outro job (ou `null`), depois A faz rollback; reserva vencida (`reserved_at` 200 s atrás com `QUEUE_RETRY_AFTER=90`) volta a ser reservável e `attempts` vira 2; `release` com delay; `fail` grava `failed_jobs` e apaga de `jobs` numa transação; `retry('all')` devolve os falhos para `jobs` com `attempts = 0`; `pruneFailed` por idade; `instantiate()` com classe fora de `Job` lança `InvalidJobPayload`; **Postgres:** `push` dentro de `Database::transaction()` com rollback não deixa job e uma conexão com `LISTEN jobs` não recebe notificação (`pgsqlGetNotify(..., 200)` devolve `false`); com commit, recebe `['message' => 'jobs', 'payload' => 'default', ...]`.
-- [ ] **Step 2: Run nos dois bancos e ver falhar.**
-- [ ] **Step 3: Write migrations.**
-- [ ] **Step 4: Implement.** `Queue::fail` usa `Database::transaction()`. Payload com `JSON_THROW_ON_ERROR`; `Job::data()` também precisa ser JSON puro (mesma checagem de objeto do `Cache`, extraída para `App\Helpers\Json::assertPlain()` ou método privado compartilhado, o que ficar mais simples).
-- [ ] **Step 5: Run nos dois bancos, tudo verde.**
-- [ ] **Step 6: Commit** `feat(queue): adicionar fila de jobs no banco com SKIP LOCKED e NOTIFY`.
+- [x] **Step 0: `Database::afterCommit()`** com testes próprios (sem transação roda na hora; aninhada roda só no commit externo; rollback descarta) e commit separado `feat(database): adicionar afterCommit`.
+- [x] **Step 1: Write the failing tests:** `push` grava payload JSON com `job`, `data` e `uuid`; `delay` define `available_at` no futuro e o job não é reservado antes; `reserve` respeita a ordem das filas; **concorrência:** conexão A abre transação e reserva com o SQL do driver sem commitar, conexão B reserva e recebe outro job (ou `null`), depois A faz rollback; reserva vencida (`reserved_at` 200 s atrás com `QUEUE_RETRY_AFTER=90`) volta a ser reservável e `attempts` vira 2; `release` com delay; `fail` grava `failed_jobs` e apaga de `jobs` numa transação; `retry('all')` devolve os falhos para `jobs` com `attempts = 0`; `pruneFailed` por idade; `instantiate()` com classe fora de `Job` lança `InvalidJobPayload`; **Postgres:** `push` dentro de `Database::transaction()` com rollback não deixa job e uma conexão com `LISTEN jobs` não recebe notificação (`pgsqlGetNotify(..., 200)` devolve `false`); com commit, recebe `['message' => 'jobs', 'payload' => 'default', ...]`.
+- [x] **Step 2: Run nos dois bancos e ver falhar.**
+- [x] **Step 3: Write migrations.**
+- [x] **Step 4: Implement.** `Queue::fail` usa `Database::transaction()`. Payload com `JSON_THROW_ON_ERROR`; `Job::data()` também precisa ser JSON puro (mesma checagem de objeto do `Cache`, extraída para `App\Helpers\Json::assertPlain()` ou método privado compartilhado, o que ficar mais simples).
+- [x] **Step 5: Run nos dois bancos, tudo verde.**
+- [x] **Step 6: Commit** `feat(queue): adicionar fila de jobs no banco com SKIP LOCKED e NOTIFY`.
 
 ### Task 4: Worker e scripts da fila
 

@@ -3,6 +3,7 @@
 use App\Cache\CacheManager;
 use App\Core\Container;
 use App\Lock\LockManager;
+use App\Queue\QueueManager;
 
 /*
  * Registros do container de injecao de dependencia, carregados uma vez por
@@ -15,6 +16,7 @@ use App\Lock\LockManager;
  *       $container->bind(PaymentGateway::class, fn () => new PagarmeGateway());
  * - uma instancia por processo (conexao, cliente HTTP, manager de driver):
  *       $container->singleton(CacheManager::class);
+    $container->singleton(QueueManager::class);
  * - construtor com valor de configuracao:
  *       $container->singleton(SmsClient::class, fn () => new SmsClient((string) config('services.sms.token')));
  *
@@ -25,4 +27,5 @@ return function (Container $container): void {
     // Uma instancia por processo: o provider guarda os locks segurados por esta conexao.
     $container->singleton(LockManager::class);
     $container->singleton(CacheManager::class);
+    $container->singleton(QueueManager::class);
 };
