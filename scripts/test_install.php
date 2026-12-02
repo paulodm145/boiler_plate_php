@@ -119,6 +119,36 @@ function testDatabaseName(): string
     return getenv('TEST_DB_DATABASE') ?: 'app_test';
 }
 
+/**
+ * Nova conexao com o banco de teste, sem apagar nada (para testes que precisam
+ * de duas sessoes ao mesmo tempo, como locks e fila).
+ */
+function testConnection(): Database
+{
+    $name = testDatabaseName();
+
+    if (in_array($name, ['app', 'db', Env::get('DB_DATABASE')], true)) {
+        fwrite(STDERR, "RECUSADO: os testes nao podem rodar contra o banco {$name}.\n");
+        exit(1);
+    }
+
+    $driver = getenv('TEST_DB_CONNECTION') ?: 'mysql';
+    $setting = static fn (string $test, string $fallback, string $default): string
+        => getenv($test) ?: (string) Env::get($fallback, $default);
+
+    $pdo = Connector::connect([
+        'driver' => $driver,
+        'host' => $setting('TEST_DB_HOST', 'DB_HOST', '127.0.0.1'),
+        'port' => $setting('TEST_DB_PORT', 'DB_PORT', $driver === 'pgsql' ? '5432' : '3306'),
+        'database' => $name,
+        'username' => $setting('TEST_DB_USERNAME', 'DB_USERNAME', 'root'),
+        'password' => $setting('TEST_DB_PASSWORD', 'DB_PASSWORD', ''),
+        'charset' => (string) Env::get('DB_CHARSET', 'utf8mb4'),
+    ]);
+
+    return new Database($pdo, $driver);
+}
+
 function testDatabase(): Database
 {
     $name = testDatabaseName();
@@ -176,6 +206,8 @@ require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/config_test.php';
 require_once __DIR__ . '/tests/env_usage_test.php';
 require_once __DIR__ . '/tests/container_test.php';
+require_once __DIR__ . '/tests/contracts/lock_provider_contract.php';
+require_once __DIR__ . '/tests/lock_test.php';
 require_once __DIR__ . '/tests/env_writer_test.php';
 require_once __DIR__ . '/tests/migrator_test.php';
 require_once __DIR__ . '/tests/install_state_test.php';

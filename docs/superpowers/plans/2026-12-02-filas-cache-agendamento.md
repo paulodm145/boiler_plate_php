@@ -73,17 +73,17 @@ docker compose exec -e TEST_DB_CONNECTION=pgsql -e TEST_DB_HOST=pgsql -e TEST_DB
 - `LockProvider::acquire(string $name, int $ttlSeconds): ?string` (token), `LockProvider::release(string $name, string $token): bool`; Adapters `PostgresLockProvider` e `MySqlLockProvider` recebem a `Database` no construtor e ignoram o TTL
 - Nome normalizado: Postgres `hashtextextended(:name, 0)`; MySQL `strlen > 64` vira `'lock:' . sha1($name)`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `it('acquire devolve lock e segunda conexao nao consegue o mesmo nome')`: duas instâncias de `Database` (duas conexões reais com a config de teste); `Lock::setConnection($a)` adquire; com `$b`, `acquire` do mesmo nome devolve `null`.
   - `it('release libera para outra conexao')`.
   - `it('attempt libera mesmo quando o callback lanca')`: callback lança `RuntimeException`; a exceção sobe e um novo `acquire` funciona.
   - `it('attempt devolve false sem rodar o callback quando ocupado')`.
   - `it('nome longo funciona no mysql')`: nome com 120 caracteres.
-- [ ] **Step 2: Run nos dois bancos e ver falhar** (`Class "App\Lock\Lock" not found`).
-- [ ] **Step 3: Implement.** `attempt` usa `try/finally`. `release` de lock já liberado não faz nada.
-- [ ] **Step 4: Criar `scripts/bootstrap.php`** e trocar o topo de `scripts/migrate.php` por `require __DIR__ . '/bootstrap.php';`. Conferir que `php scripts/migrate.php` continua igual.
-- [ ] **Step 5: Run nos dois bancos, tudo verde.**
-- [ ] **Step 6: Commit** `feat(lock): adicionar locks por sessao no Postgres e no MySQL`.
+- [x] **Step 2: Run nos dois bancos e ver falhar** (`Class "App\Lock\Lock" not found`).
+- [x] **Step 3: Implement.** `attempt` usa `try/finally`. `release` de lock já liberado não faz nada.
+- [x] **Step 4: Criar `scripts/bootstrap.php`** e trocar o topo de `scripts/migrate.php` por `require __DIR__ . '/bootstrap.php';`. Conferir que `php scripts/migrate.php` continua igual.
+- [x] **Step 5: Run nos dois bancos, tudo verde.**
+- [x] **Step 6: Commit** `feat(lock): adicionar locks por sessao no Postgres e no MySQL`.
 
 ### Task 2: `App\Cache` (migration 006)
 

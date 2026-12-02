@@ -1,10 +1,11 @@
 <?php
 
 use App\Core\Container;
+use App\Lock\LockManager;
 
 /*
  * Registros do container de injecao de dependencia, carregados uma vez por
- * requisicao em public/index.php (e no bootstrap dos scripts CLI, quando existir).
+ * requisicao em public/index.php e em scripts/bootstrap.php (CLI).
  *
  * Classe concreta nao precisa de registro: o container cria sozinho e resolve o
  * construtor. Registre aqui so o que ele nao tem como adivinhar:
@@ -20,4 +21,6 @@ use App\Core\Container;
  * injetada se o tipo estiver registrado aqui; sem registro, vale o padrao.
  */
 return function (Container $container): void {
+    // Uma instancia por processo: o provider guarda os locks segurados por esta conexao.
+    $container->singleton(LockManager::class);
 };
