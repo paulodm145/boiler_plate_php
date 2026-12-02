@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api\V1;
 
-use App\Core\Env;
 use App\Core\Jwt\JwtConfig;
 use App\Core\Middleware\Api\Authenticate;
 use App\Core\RateLimiter;
@@ -154,7 +153,7 @@ class AuthController
 
     protected function appUrl(): string
     {
-        return (string) Env::get('APP_URL', '');
+        return (string) config('app.url', '');
     }
 
     protected function tokens(): ApiTokenService

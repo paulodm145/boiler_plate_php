@@ -124,7 +124,7 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Never read the `.env` outside `config/`.** Each `config/<name>.php` returns an array and is the only place that calls `Env::get()`, converting to the right type there (`'debug' => Env::get('APP_DEBUG', 'false') === 'true'`). Everything else reads `config('app.url')` / `Config::get('mail.smtp.host', '')` (dot notation; the file is read once per process). `scripts/tests/env_usage_test.php` fails the suite if `Env::get`, `getenv` or `$_ENV[` shows up in `app/`, `public/` or `routes.php`. New setting: add the variable to `.env.example`, read it in the matching `config/*.php` (create one per area: `cache.php`, `queue.php`...), use `config()` in code. Tests change values with `Config::set('mail.transport', 'log')` and undo with `Config::reset('mail')` in a `finally` (never `putenv`). `Env::load()` resets the config cache, because `ErrorHandler` reads config before the `.env` is loaded.
 
-Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`).
+Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`).
 
 **DI container (`App\Core\Container`)**, small and explicit:
 

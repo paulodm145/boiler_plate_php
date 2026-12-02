@@ -296,8 +296,7 @@ it('escopo exigido e ausente responde 403 insufficient_scope (o token e valido)'
 it('config do JWT ausente vira 500 com log critical, nunca 401 nem token aceito', function (): void {
     $s = authScenario();
     JwtConfig::setCurrent(null);
-    $previous = $_ENV['JWT_KEYS'] ?? null;
-    $_ENV['JWT_KEYS'] = '';
+    \App\Core\Config::set('jwt.keys', '');
     $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer abc.def.ghi';
 
     try {
@@ -307,12 +306,7 @@ it('config do JWT ausente vira 500 com log critical, nunca 401 nem token aceito'
         assertSame([500, 'server_error'], [$error->status(), $error->code()]);
         assertContains('CRITICAL: jwt_configuration_invalid', authLog($s));
     } finally {
-        if ($previous === null) {
-            unset($_ENV['JWT_KEYS']);
-        } else {
-            $_ENV['JWT_KEYS'] = $previous;
-        }
-
+        \App\Core\Config::reset('jwt');
         unset($_SERVER['HTTP_AUTHORIZATION']);
         JwtConfig::setCurrent(null);
     }

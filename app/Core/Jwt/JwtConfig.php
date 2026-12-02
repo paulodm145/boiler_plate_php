@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Jwt;
 
+use App\Core\Config;
 use App\Core\Jwt\Exception\JwtConfigurationException;
 
 /**
@@ -55,7 +56,7 @@ final class JwtConfig
      */
     public static function current(): self
     {
-        return self::$current ??= self::fromArray(require dirname(__DIR__, 3) . '/config/jwt.php');
+        return self::$current ??= self::fromArray((array) Config::get('jwt', []));
     }
 
     /** So para testes: fixa (ou limpa, com null) a config de current(). */
