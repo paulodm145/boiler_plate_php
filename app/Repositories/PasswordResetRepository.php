@@ -2,8 +2,12 @@
 
 namespace App\Repositories;
 
+use App\Core\QueryBuilder;
+use App\Models\PasswordReset;
+
 class PasswordResetRepository extends Repository
 {
+    // Um pedido por e-mail: o novo substitui o anterior (upsert, SQL do dialect).
     public function create(string $email, string $tokenHash, int $expiresInMinutes): void
     {
         $expiry = gmdate('Y-m-d H:i:s', time() + $expiresInMinutes * 60);
@@ -21,18 +25,20 @@ class PasswordResetRepository extends Repository
 
     public function findByToken(string $rawToken): ?array
     {
-        return $this->database->fetch(
-            'SELECT email, token_hash, expires_at FROM password_resets WHERE token_hash = :hash AND expires_at >= '
-                . $this->database->dialect()->utcNow() . ' LIMIT 1',
-            ['hash' => hash('sha256', $rawToken)]
-        );
+        return $this->resets()
+            ->select('email', 'token_hash', 'expires_at')
+            ->where('token_hash', hash('sha256', $rawToken))
+            ->whereRaw('expires_at >= ' . $this->database->dialect()->utcNow())
+            ->first()?->toArray();
     }
 
     public function deleteByToken(string $rawToken): void
     {
-        $this->database->execute(
-            'DELETE FROM password_resets WHERE token_hash = :hash',
-            ['hash' => hash('sha256', $rawToken)]
-        );
+        $this->resets()->where('token_hash', hash('sha256', $rawToken))->delete();
+    }
+
+    private function resets(): QueryBuilder
+    {
+        return PasswordReset::query($this->database);
     }
 }

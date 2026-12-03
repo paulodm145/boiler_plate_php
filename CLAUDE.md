@@ -70,9 +70,9 @@ Hand-rolled MVC, zero third-party runtime dependencies, zero build step — deli
 - `App\Validation` — `Validator`, `ErrorBag`, `ValidationException` (usable outside HTTP too).
 - `App\Mail` — `Mailable`, `Mailer`, `Message`, transports (`SmtpTransport`, `LogTransport`, `ArrayTransport`) and `SmtpConfig`. See "E-mail".
 - `App\Storage` — `Disk`/`LocalDisk`, `StoragePath`, `StoredFile`, `MimeTypes`; plus `App\Services\Storage\UploadService` and `App\Http\FileResponse`. See "Files".
-- `App\Repositories` — thin query wrappers around `App\Database\Database` (a PDO wrapper over MySQL or PostgreSQL: `fetch`/`fetchAll`/`execute`). Repositories return plain arrays; for simple lookups they may use the `Model`/`QueryBuilder` layer below, and complex queries are written as plain SQL. Each repository extends `App\Repositories\Repository`, whose constructor takes `Database|string|null` (a `Database` instance or a connection name) so tests can inject an isolated connection.
+- `App\Repositories` — thin query wrappers around `App\Database\Database` (a PDO wrapper over MySQL or PostgreSQL: `fetch`/`fetchAll`/`execute`). Repositories return plain arrays and go through the table's `Model` (see "Models and queries" below): simple CRUD with the `QueryBuilder`, complex queries as plain SQL. Each repository extends `App\Repositories\Repository`, whose constructor takes `Database|string|null` (a `Database` instance or a connection name) so tests can inject an isolated connection.
 - `App\Core` — the framework-shaped pieces: `Router` (with a middleware pipeline, see below), `Auth`, `Csrf`, `Env`/`EnvWriter` (hand-rolled `.env` parser/writer), `Config` (`config/*.php` reader), `Container` (DI), `View` (plain `require` of a PHP template, no template engine), `Migrator`, `InstallState`, `Requirements`, `Logger`/`ErrorHandler` (see Errors & logging), `ErrorPage` (HTML or JSON depending on the request), `Icon`. Generic utilities don't belong here — they go to `App\Helpers`.
-- `App\Core\Model` + `QueryBuilder` + `Relations\*` (`HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`) — a small active-record layer for **simple** queries (find by key, filtered lists, simple relations); see `App\Models\User` and `scripts/tests/model_test.php`. **Complex queries (several joins, aggregations, subqueries, reports) use plain SQL through `App\Database\Database`** inside a repository — don't stretch the QueryBuilder to cover them.
+- `App\Core\Model` + `QueryBuilder` + `Relations\*` (`HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`) — a small active-record layer for **simple** queries; one model per table in `App\Models`. Rules in "Models and queries" below.
 - `App\Http` — pieces that know about the HTTP request but not about business rules: `SecurityHeaders`, `FormRequest`, `ValidationResponder`, `Form`, `Flash`, `JsonResponse`, `ListQuery`.
 - `App\Helpers` — pure utilities: no request, no business rules, no state. See "Helpers: what already exists" below before writing text, date, number or input handling by hand.
 - `App\Core\Middleware` — `MiddlewareInterface::handle(array $routeParams): ?string` (`null` = continue, a string = redirect to that Location, `Router::HALT` = response already sent, e.g. by `ErrorPage::forbidden()` — stop, don't redirect). `Router::get/post($path, $handler, $middleware = [])` takes an array of middleware — either a class name (created by the container, so it may have constructor dependencies) or an already-built instance for middleware that needs a parameter (follow `RequireRole::organizer()`-style static factories if you add one). `Router::resolve()` does the matching + runs the middleware chain with no side effects (no `header()`, no instantiating the controller) and returns a result array; `Router::dispatch()` acts on that result. This separation is what makes the middleware chain unit-testable — see `scripts/tests/router_middleware_test.php`. Only `/admin/*` routes use `RequireAuth::class` today; add more middlewares under `App\Core\Middleware` the same way (e.g. a `RequireRole` or a tenant resolver, if the project you're building on this needs one).
@@ -85,7 +85,7 @@ Who may do what:
 | Controller | read the request via a `FormRequest`, call a Service, choose the response (view, redirect, JSON), `Flash` | SQL, business rules, `new Database()`, private validation methods |
 | FormRequest | **format** rules (`required`, `email`, `cpf`, `unique`...) and input normalization (`prepare()`/`transform()`) | business rules (who may, state, limits) |
 | Service | business rules, transactions, orchestrate repositories and e-mail, return `ServiceResult` | superglobals, `header()`, `echo`, session |
-| Repository | SQL (QueryBuilder for simple, plain SQL for complex) | rules, session |
+| Repository | the table's Model: QueryBuilder for simple CRUD, plain SQL for complex | rules, session |
 | View | display, escaping with `e()` | queries, rules |
 
 **Install & migrations:** no seeded account anywhere in the code. The wizard offers MySQL or PostgreSQL and writes `DB_CONNECTION=mysql|pgsql`. First request when `.env` lacks `APP_INSTALLED=true` is captured entirely by `InstallRoutes`/`InstallController`, a 5-step wizard gated by `.env.install`'s `INSTALL_KEY` (session flags gate each step server-side) that: checks `Requirements`, writes `.env` via `EnvWriter`, runs `database/migrations/*.sql` one at a time through `Migrator` (polled from JS, each migration's result individually visible), and creates the first user. Post-launch schema changes ship as new numbered `database/migrations/NNN_*.sql` files; `AdminUpdateController` (`/admin/atualizar`, requires login) re-runs the same `Migrator::runNextPending()` polling loop from inside the app — kept as an alternative; the official deploy now runs `php scripts/migrate.php` followed by `php scripts/queue-restart.php`.
@@ -119,6 +119,28 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 **Auth:** `App\Core\Auth` is a static wrapper over `$_SESSION['user']` (`id`, `uuid`, `name`, `email`, `is_admin`). This boilerplate ships a single flat role (any logged-in user can reach `/admin/*`) — `UserRepository::verifyPassword()` also transparently upgrades legacy 32-char MD5 hashes to `password_hash()` on successful login, useful if `users` ever gets seeded/imported data from elsewhere. If the project built on this needs real roles or multi-tenancy, follow the pattern `mydaily` used on top of the same boilerplate: a `Tenant` static registry (same shape as `Auth`) set only by a `ResolveTenant` middleware, tenant-scoped repositories taking the tenant id as a **required, non-nullable constructor argument**, and a `RequireRole` middleware built the same way as `RequireAuth`.
 
 **Public identifiers:** internal `id INT AUTO_INCREMENT` shouldn't leave the data layer — avoid it in URLs, forms, or responses for anything sensitive. `App\Helpers\Uuid::v4()` is there for tables that need a public identifier; `App\Helpers\Text::slugify()` (transliterates accents rather than stripping them) is there for human-readable slugs when a table wants nicer URLs instead of a uuid.
+
+## Models and queries
+
+**Every table has its model** in `app/Models/<Singular>.php` (`$table`, `$fillable`, `$uuidColumn` for a public uuid, `$timestamps = false` unless the table has both `created_at` and `updated_at`, `$primaryKey` + `protected bool $incrementing = false` for a key that comes from code). A new migration that creates a table ships with its model in the same commit. Exceptions: `cache` and `jobs`, whose SQL is backend-specific and lives entirely in their adapters (`App\Cache`, `App\Queue`).
+
+- **Simple CRUD goes through the QueryBuilder**, always with the repository's connection, so tests and named connections keep working:
+
+  ```php
+  private function users(): QueryBuilder { return User::query($this->database); }
+
+  $this->users()->select('id', 'uuid', 'name')->where('uuid', $uuid)->first()?->toArray();   // one row, as array
+  $this->users()->select('uuid', 'name')->orderBy('name')->toArray();                         // list of arrays
+  $this->users()->create([...]);                                                              // INSERT (timestamps + uuid filled in)
+  $this->users()->where('id', $id)->update([...]);                                            // returns rows changed
+  $this->users()->where('id', $id)->increment('token_version', 1, ['updated_at' => $now]);    // atomic col = col + 1
+  $this->users()->where('id', $id)->delete();
+  $query->paginate($list, 'id ASC')->map(fn (User $u) => $u->toArray());
+  ```
+
+  Also: `whereNull`/`whereNotNull`, `whereIn`, `whereRaw($sql, $bindings)` for `OR` groups and dialect functions (`lowerEquals`, `utcNow`, `like`), `lockForUpdate()`, `exists()`, `count()`, several `orderBy()` calls. `update()`/`increment()`/`delete()` without a `where()` throw — a whole-table change is plain SQL, on purpose.
+- **Plain SQL** (through `$this->database`) for joins, aggregations, subqueries, reports, upserts (`dialect()->upsert()`) and anything with SQL specific to one database (`ON CONFLICT`, `SKIP LOCKED`). Don't stretch the QueryBuilder to cover them.
+- **Where the access lives:** the repository is the entry point and calls the model. A plain CRUD with no rules may call the model directly from the Service (or the Controller) when a repository would be an empty pass-through — pick whatever avoids duplicated or empty code. Repositories still return arrays (`->toArray()`), never models, to the layers above.
 
 ## Configuration and dependency injection
 

@@ -2,6 +2,8 @@
 
 namespace App\Repositories;
 
+use App\Models\Setting;
+
 /**
  * Configuracoes chave/valor da aplicacao (app/Views/admin/settings.php).
  * $defaults define o schema — so chaves listadas aqui sao aceitas em
@@ -25,7 +27,7 @@ class SettingRepository extends Repository
     public function all(): array
     {
         $settings = $this->defaults;
-        $rows = $this->database->fetchAll('SELECT setting_key, setting_value FROM settings');
+        $rows = Setting::query($this->database)->select('setting_key', 'setting_value')->toArray();
 
         foreach ($rows as $row) {
             if (array_key_exists($row['setting_key'], $settings)) {
@@ -67,6 +69,7 @@ class SettingRepository extends Repository
         return trim($submitted) !== '' ? trim($submitted) : $current;
     }
 
+    // Upsert depende do banco (ON DUPLICATE KEY / ON CONFLICT): fica no dialect, em SQL.
     private function set(string $key, string $value): void
     {
         $upsert = $this->database->dialect()->upsert(

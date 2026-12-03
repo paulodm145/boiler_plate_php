@@ -545,3 +545,17 @@ it('create devolve o id inteiro', function (): void {
 
     assertTrue(is_int($widget->id) && $widget->id > 0);
 });
+
+it('QueryBuilder recusa update(), increment() e delete() sem where (nunca a tabela inteira por engano)', function (): void {
+    foreach ([
+        fn () => User::query()->update(['name' => 'x']),
+        fn () => User::query()->increment('token_version'),
+        fn () => User::query()->delete(),
+    ] as $operation) {
+        try {
+            $operation();
+            throw new RuntimeException('esperava LogicException');
+        } catch (LogicException) {
+        }
+    }
+});

@@ -2,7 +2,9 @@
 
 namespace App\Queue;
 
+use App\Core\QueryBuilder;
 use App\Database\Database;
+use App\Models\FailedJob;
 use Throwable;
 
 /**
@@ -12,6 +14,8 @@ use Throwable;
  */
 final class FailedJobRepository
 {
+    private const COLUMNS = ['uuid', 'queue', 'payload', 'exception', 'failed_at'];
+
     private Database $database;
 
     public function __construct(?Database $database = null)
@@ -28,41 +32,40 @@ final class FailedJobRepository
     {
         $uuid = $job->uuid() !== '' ? $job->uuid() : \App\Helpers\Uuid::v4();
 
-        $this->database->execute(
-            'INSERT INTO failed_jobs (uuid, queue, payload, exception, failed_at) VALUES (:uuid, :queue, :payload, :exception, :failed_at)',
-            [
-                'uuid' => $uuid,
-                'queue' => $job->queue,
-                'payload' => $job->payload,
-                'exception' => self::describe($error),
-                'failed_at' => gmdate('Y-m-d H:i:s'),
-            ]
-        );
+        $this->failedJobs()->create([
+            'uuid' => $uuid,
+            'queue' => $job->queue,
+            'payload' => $job->payload,
+            'exception' => self::describe($error),
+            'failed_at' => gmdate('Y-m-d H:i:s'),
+        ]);
     }
 
     /** @return list<array{uuid: string, queue: string, payload: string, exception: string, failed_at: string}> mais recentes primeiro */
     public function all(): array
     {
-        return $this->database->fetchAll('SELECT uuid, queue, payload, exception, failed_at FROM failed_jobs ORDER BY failed_at DESC, id DESC');
+        return $this->failedJobs()->select(...self::COLUMNS)->orderBy('failed_at', 'desc')->orderBy('id', 'desc')->toArray();
     }
 
     public function find(string $uuid): ?array
     {
-        return $this->database->fetch('SELECT uuid, queue, payload, exception, failed_at FROM failed_jobs WHERE uuid = :uuid', ['uuid' => $uuid]);
+        return $this->failedJobs()->select(...self::COLUMNS)->where('uuid', $uuid)->first()?->toArray();
     }
 
     public function forget(string $uuid): bool
     {
-        return $this->database->query('DELETE FROM failed_jobs WHERE uuid = :uuid', ['uuid' => $uuid])->rowCount() > 0;
+        return $this->failedJobs()->where('uuid', $uuid)->delete() > 0;
     }
 
     /** Apaga os falhos ha mais de $days dias; devolve quantos. */
     public function prune(int $days): int
     {
-        return $this->database->query(
-            'DELETE FROM failed_jobs WHERE failed_at < :before',
-            ['before' => gmdate('Y-m-d H:i:s', time() - $days * 86400)]
-        )->rowCount();
+        return $this->failedJobs()->where('failed_at', '<', gmdate('Y-m-d H:i:s', time() - $days * 86400))->delete();
+    }
+
+    private function failedJobs(): QueryBuilder
+    {
+        return FailedJob::query($this->database);
     }
 
     /**

@@ -43,6 +43,12 @@ final class Page
         return $numbers;
     }
 
+    /** Mesma pagina com cada item transformado (ex.: models -> arrays). */
+    public function map(callable $fn): self
+    {
+        return new self(array_map($fn, $this->items), $this->total, $this->page, $this->perPage);
+    }
+
     /** Meta da pagina para respostas JSON. */
     public function meta(): array
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Core\Jwt\Claims;
+use App\Models\RevokedAccessToken;
 use InvalidArgumentException;
 
 /**
@@ -15,6 +16,7 @@ use InvalidArgumentException;
  */
 class RevokedAccessTokenRepository extends Repository
 {
+    // Upsert (o mesmo jti pode ser revogado duas vezes): SQL do dialect.
     public function add(string $jti, int $expiresAt): void
     {
         self::assertJti($jti);
@@ -37,18 +39,14 @@ class RevokedAccessTokenRepository extends Repository
     {
         self::assertJti($jti);
 
-        return $this->database->fetch(
-            'SELECT jti FROM revoked_access_tokens WHERE jti = :jti',
-            ['jti' => $jti]
-        ) !== null;
+        return RevokedAccessToken::query($this->database)->where('jti', $jti)->exists();
     }
 
     public function pruneExpired(int $now): int
     {
-        return $this->database->query(
-            'DELETE FROM revoked_access_tokens WHERE expires_at < :now',
-            ['now' => gmdate('Y-m-d H:i:s', $now)]
-        )->rowCount();
+        return RevokedAccessToken::query($this->database)
+            ->where('expires_at', '<', gmdate('Y-m-d H:i:s', $now))
+            ->delete();
     }
 
     private static function assertJti(string $jti): void

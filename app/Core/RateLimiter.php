@@ -3,6 +3,7 @@
 namespace App\Core;
 
 use App\Database\Database;
+use App\Models\RateLimit;
 use DateTime;
 use DateTimeZone;
 use PDOException;
@@ -37,13 +38,13 @@ class RateLimiter
     // MySQL, ON CONFLICT DO UPDATE + lock de linha no PostgreSQL).
     public static function tooManyAttempts(string $key, int $maxAttempts): bool
     {
-        $row = self::connection()->fetch(
-            'SELECT attempts FROM rate_limits WHERE rate_key = :key AND expires_at >= '
-                . self::connection()->dialect()->utcNow() . ' LIMIT 1',
-            ['key' => $key]
-        );
+        $row = self::limits()
+            ->select('attempts')
+            ->where('rate_key', $key)
+            ->whereRaw('expires_at >= ' . self::connection()->dialect()->utcNow())
+            ->first();
 
-        return $row !== null && (int) $row['attempts'] >= $maxAttempts;
+        return $row !== null && (int) $row->attempts >= $maxAttempts;
     }
 
     // Registra uma tentativa e devolve a contagem resultante -- o chamador
@@ -69,15 +70,18 @@ class RateLimiter
             self::cleanupExpired();
         }
 
-        $row = self::connection()->fetch(
-            'SELECT attempts FROM rate_limits WHERE rate_key = :key LIMIT 1',
-            ['key' => $key]
-        );
+        $row = self::limits()->select('attempts')->where('rate_key', $key)->first();
 
-        return $row === null ? 1 : (int) $row['attempts'];
+        return $row === null ? 1 : (int) $row->attempts;
     }
 
-    // Upsert de hit(): uma janela expirada recomeca em 1 com o novo
+    private static function limits(): QueryBuilder
+    {
+        return RateLimit::query(self::connection());
+    }
+
+    // Upsert atomico de hit() (SQL puro: CASE dentro do ON CONFLICT/ON DUPLICATE KEY,
+    // diferente em cada banco): uma janela expirada recomeca em 1 com o novo
     // expires_at; senao soma 1 e mantem o expires_at da janela.
     private static function hitSql(string $driver): string
     {
@@ -104,9 +108,7 @@ class RateLimiter
     private static function cleanupExpired(): void
     {
         try {
-            self::connection()->execute(
-                'DELETE FROM rate_limits WHERE expires_at < ' . self::connection()->dialect()->utcNow()
-            );
+            self::limits()->whereRaw('expires_at < ' . self::connection()->dialect()->utcNow())->delete();
         } catch (PDOException $exception) {
             return;
         }
@@ -114,21 +116,18 @@ class RateLimiter
 
     public static function clear(string $key): void
     {
-        self::connection()->execute('DELETE FROM rate_limits WHERE rate_key = :key', ['key' => $key]);
+        self::limits()->where('rate_key', $key)->delete();
     }
 
     public static function availableInSeconds(string $key): int
     {
-        $row = self::connection()->fetch(
-            'SELECT expires_at FROM rate_limits WHERE rate_key = :key LIMIT 1',
-            ['key' => $key]
-        );
+        $row = self::limits()->select('expires_at')->where('rate_key', $key)->first();
 
         if ($row === null) {
             return 0;
         }
 
-        $expiresAt = new DateTime($row['expires_at'], new DateTimeZone('UTC'));
+        $expiresAt = new DateTime($row->expires_at, new DateTimeZone('UTC'));
         $now = new DateTime('now', new DateTimeZone('UTC'));
 
         return max(0, $expiresAt->getTimestamp() - $now->getTimestamp());
