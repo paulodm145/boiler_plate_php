@@ -138,6 +138,22 @@ function curlTestServerAvailable(): bool
     return @fsockopen('127.0.0.1', (int) $parts['port']) !== false;
 }
 
+/** Endpoint S3 compativel para os testes (MinIO no compose, moto_server local), ou null se nao responde. */
+function s3TestEndpoint(): ?string
+{
+    static $endpoint = false;
+
+    if ($endpoint === false) {
+        $configured = rtrim((string) getenv('TEST_S3_ENDPOINT'), '/');
+        $parts = $configured === '' ? false : parse_url($configured);
+        $reachable = is_array($parts) && isset($parts['host'])
+            && @fsockopen($parts['host'], (int) ($parts['port'] ?? (($parts['scheme'] ?? '') === 'https' ? 443 : 80)), $errno, $errstr, 1) !== false;
+        $endpoint = $reachable ? $configured : null;
+    }
+
+    return $endpoint;
+}
+
 function tempDir(): string
 {
     $path = sys_get_temp_dir() . '/prb_admin_php_test_' . bin2hex(random_bytes(6));
@@ -302,6 +318,7 @@ require_once __DIR__ . '/tests/uploaded_files_test.php';
 require_once __DIR__ . '/tests/http_client_test.php';
 require_once __DIR__ . '/tests/contracts/disk_contract.php';
 require_once __DIR__ . '/tests/storage_manager_test.php';
+require_once __DIR__ . '/tests/s3_test.php';
 require_once __DIR__ . '/tests/storage_test.php';
 require_once __DIR__ . '/tests/file_response_test.php';
 require_once __DIR__ . '/tests/csv_export_test.php';

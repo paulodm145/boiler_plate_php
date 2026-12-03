@@ -2,6 +2,8 @@
 
 namespace App\Storage;
 
+use App\Storage\S3\S3Client;
+use App\Storage\S3\S3Disk;
 use InvalidArgumentException;
 
 /**
@@ -38,7 +40,26 @@ final class StorageManager
 
         return match ($driver) {
             'local' => new LocalDisk((string) ($config['root'] ?? ''), $name),
+            's3' => new S3Disk($name, new S3Client($this->require($name, $config, ['key', 'secret', 'region', 'bucket']))),
             default => throw new InvalidArgumentException("Driver \"{$driver}\" do disco \"{$name}\" nao existe."),
         };
+    }
+
+    /**
+     * Confere as chaves obrigatorias sem citar os valores (sao credenciais).
+     *
+     * @param array<string, mixed> $config
+     * @param list<string> $keys
+     * @return array<string, mixed>
+     */
+    private function require(string $name, array $config, array $keys): array
+    {
+        $missing = array_values(array_filter($keys, static fn (string $key): bool => trim((string) ($config[$key] ?? '')) === ''));
+
+        if ($missing !== []) {
+            throw new InvalidArgumentException("Disco \"{$name}\" sem configuracao: " . implode(', ', $missing) . '.');
+        }
+
+        return $config;
     }
 }

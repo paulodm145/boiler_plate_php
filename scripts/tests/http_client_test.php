@@ -148,6 +148,18 @@ it('CurlTransport: corpo em arquivo vai inteiro e resposta 2xx vai ao stream', f
     assertSame('5', $head->header('content-length'));
 });
 
+it('CurlTransport: corpo em texto sem Content-Type nao vira formulario', function (): void {
+    if (!curlTestServerAvailable()) {
+        echo "    (pulado: servidor HTTP local de teste indisponivel)\n";
+
+        return;
+    }
+
+    $response = (new CurlTransport(10))->send(new HttpRequest('PUT', curlTestServerUrl('/content-type'), [], 'a=1&b=2'));
+
+    assertSame('application/octet-stream|7', $response->body);
+});
+
 it('CurlTransport: conexao recusada vira HttpException sem a URL completa', function (): void {
     try {
         (new CurlTransport(2))->send(new HttpRequest('GET', 'http://127.0.0.1:1/x?token=segredo'));

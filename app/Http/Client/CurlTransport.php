@@ -102,8 +102,15 @@ final class CurlTransport implements Transport
             $lines[] = $name . ': ' . str_replace(["\r", "\n"], '', $value);
         }
 
-        if ($request->body === null && $request->bodyFile === null && !in_array($request->method, ['GET', 'HEAD'], true)) {
+        $hasBody = $request->body !== null || $request->bodyFile !== null;
+
+        if (!$hasBody && !in_array($request->method, ['GET', 'HEAD'], true)) {
             $lines[] = 'Content-Length: 0';
+        }
+
+        // Sem isto o curl manda x-www-form-urlencoded e o servidor pode tratar o corpo como formulario.
+        if ($hasBody && !in_array('content-type', array_map('strtolower', array_keys($request->headers)), true)) {
+            $lines[] = 'Content-Type: application/octet-stream';
         }
 
         return $lines;
