@@ -9,3 +9,4 @@ Cada ADR registra uma decisão que o código deve seguir e o motivo dela. As reg
 | Nº | Título | Status |
 |---|---|---|
 | [0001](0001-autenticacao-jwt.md) | Autenticação da API com JWT | aceito |
+| [0002](0002-armazenamento-de-arquivos-em-discos.md) | Armazenamento de arquivos em discos (local, S3 e Google Drive) | proposto |
