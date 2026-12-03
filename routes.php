@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AdminAuthController;
+use App\Controllers\AdminClientController;
 use App\Controllers\AdminDesignSystemController;
 use App\Controllers\Api\V1\AuthController as ApiAuthController;
 use App\Controllers\Api\V1\StatusController as ApiStatusController;
@@ -40,6 +41,16 @@ return function (Router $router): void {
     $router->get('/admin/users/{userUuid}/edit', [AdminUserController::class, 'edit'], [RequireAuth::class]);
     $router->post('/admin/users/{userUuid}/edit', [AdminUserController::class, 'update'], [VerifyCsrfToken::class, RequireAuth::class]);
     $router->post('/admin/users/{userUuid}/delete', [AdminUserController::class, 'delete'], [VerifyCsrfToken::class, RequireAuth::class]);
+    $router->group('/admin/clients', function (Router $clients): void {
+        $clients->get('', [AdminClientController::class, 'index']);
+        $clients->get('/create', [AdminClientController::class, 'create']);
+        $clients->post('', [AdminClientController::class, 'store'], [VerifyCsrfToken::class]);
+        $clients->get('/export/{format}', [AdminClientController::class, 'export']);
+        $clients->get('/{clientUuid}/edit', [AdminClientController::class, 'edit']);
+        $clients->post('/{clientUuid}/edit', [AdminClientController::class, 'update'], [VerifyCsrfToken::class]);
+        $clients->post('/{clientUuid}/delete', [AdminClientController::class, 'delete'], [VerifyCsrfToken::class]);
+        $clients->get('/{clientUuid}/contract', [AdminClientController::class, 'contract']);
+    }, [RequireAuth::class]);
     $router->get('/admin/settings', [AdminSettingController::class, 'edit'], [RequireAuth::class]);
     $router->post('/admin/settings', [AdminSettingController::class, 'update'], [VerifyCsrfToken::class, RequireAuth::class]);
     $router->get('/admin/atualizar', [AdminUpdateController::class, 'show'], [RequireAuth::class]);

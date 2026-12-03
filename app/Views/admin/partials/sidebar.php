@@ -13,6 +13,7 @@ $isActive = function (string $prefix) use ($currentPath): bool {
 
 $navItems = [
     ['href' => '/admin', 'icon' => 'gauge', 'label' => 'Painel', 'prefix' => '/admin'],
+    ['href' => '/admin/clients', 'icon' => 'address-book', 'label' => 'Clientes', 'prefix' => '/admin/clients'],
     ['href' => '/admin/users', 'icon' => 'users', 'label' => 'Usuários', 'prefix' => '/admin/users'],
     ['href' => '/admin/settings', 'icon' => 'gear', 'label' => 'Configurações', 'prefix' => '/admin/settings'],
 ];

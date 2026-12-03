@@ -399,6 +399,7 @@ require_once __DIR__ . '/tests/api_token_service_test.php';
 require_once __DIR__ . '/tests/api_auth_test.php';
 require_once __DIR__ . '/tests/jwt_key_generator_test.php';
 require_once __DIR__ . '/tests/redis_test.php';
+require_once __DIR__ . '/tests/client_test.php';
 
 foreach ($GLOBALS['test_temp_dirs'] as $dir) {
     removeDir($dir);

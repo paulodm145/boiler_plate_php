@@ -1,0 +1,23 @@
+CREATE TABLE clients (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    uuid CHAR(36) NOT NULL,
+    person_type CHAR(2) NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    document VARCHAR(18) NOT NULL,
+    email VARCHAR(180) NULL,
+    phone VARCHAR(20) NULL,
+    cep VARCHAR(9) NULL,
+    birth_date DATE NULL,
+    credit_limit_cents BIGINT NOT NULL DEFAULT 0,
+    notes TEXT NULL,
+    contract_disk VARCHAR(40) NULL,
+    contract_path VARCHAR(255) NULL,
+    contract_mime VARCHAR(100) NULL,
+    contract_size INT UNSIGNED NULL,
+    contract_name VARCHAR(255) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY clients_uuid_unique (uuid),
+    UNIQUE KEY clients_document_unique (document),
+    FULLTEXT INDEX clients_search_index (name, email, notes)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
