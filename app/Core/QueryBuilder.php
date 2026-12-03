@@ -32,6 +32,10 @@ class QueryBuilder
     private $offsetValue;
     private ?string $orderByRaw = null;
     private bool $lockForUpdate = false;
+    private array $eager = [];
+
+    /** with('a.b') vai ate dois niveis: mais que isso e consulta para SQL puro. */
+    public const MAX_EAGER_DEPTH = 2;
 
     /** $database: conexao explicita (a do repositorio); null = a do Model. */
     public function __construct(string $modelClass, ?Database $database = null)
@@ -153,6 +157,40 @@ class QueryBuilder
         return $this;
     }
 
+    /**
+     * Carrega relacoes de todos os resultados de uma vez (evita N+1): uma
+     * consulta por relacao, com WHERE ... IN, em vez de uma por linha.
+     *
+     *     Book::query()->with('author', 'tags')->get();     // 3 consultas, qualquer que seja o total
+     *     Book::query()->with('author.country')->get();     // dois niveis, o maximo
+     *
+     * Para o simples (um ou dois relacionamentos). Relatorio, agregacao ou
+     * relacao com regra e SQL puro no repositorio.
+     */
+    public function with(string ...$relations): self
+    {
+        foreach ($relations as $relation) {
+            $path = explode('.', $relation);
+
+            if (count($path) > self::MAX_EAGER_DEPTH) {
+                throw new InvalidArgumentException(
+                    "with('{$relation}'): no maximo " . self::MAX_EAGER_DEPTH . ' niveis; para mais, escreva a consulta em SQL puro.'
+                );
+            }
+
+            $level = &$this->eager;
+
+            foreach ($path as $name) {
+                $level[$name] ??= [];
+                $level = &$level[$name];
+            }
+
+            unset($level);
+        }
+
+        return $this;
+    }
+
     /** SELECT ... FOR UPDATE: trava as linhas ate o fim da transacao (so vale dentro de uma). */
     public function lockForUpdate(): self
     {
@@ -169,6 +207,16 @@ class QueryBuilder
 
         foreach ($rows as $row) {
             $models[] = $modelClass::hydrate($row, $this->database);
+        }
+
+        if (count($models) > 1) {
+            foreach ($models as $model) {
+                $model->markInCollection();
+            }
+        }
+
+        if ($models !== [] && $this->eager !== []) {
+            self::eagerLoad($models, $this->eager);
         }
 
         return $models;
@@ -254,6 +302,27 @@ class QueryBuilder
         $this->offsetValue = ($page - 1) * $list->perPage();
 
         return new Page($total === 0 ? [] : $this->get(), $total, $page, $list->perPage());
+    }
+
+    /**
+     * @param list<Model> $models
+     * @param array<string, array> $tree relacao => sub-relacoes
+     */
+    private static function eagerLoad(array $models, array $tree): void
+    {
+        foreach ($tree as $name => $nested) {
+            $relation = method_exists($models[0], $name) ? $models[0]->$name() : null;
+
+            if (!$relation instanceof Relations\Relation) {
+                throw new InvalidArgumentException("with('{$name}'): " . get_class($models[0]) . " nao tem a relacao {$name}().");
+            }
+
+            $related = $relation->eagerLoad($models, $name);
+
+            if ($nested !== [] && $related !== []) {
+                self::eagerLoad($related, $nested);
+            }
+        }
     }
 
     private function runUpdate(array $values, array $rawAssignments = []): int

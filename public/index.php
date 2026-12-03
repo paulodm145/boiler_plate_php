@@ -32,6 +32,8 @@ ErrorHandler::register($rootPath);
 Env::load($rootPath . '/.env');
 Logger::configureFromConfig($rootPath);
 ErrorHandler::showErrorsOnScreen(Config::get('app.debug', false) === true);
+// N+1 vira erro fora de producao (relacao sem with() num model de uma lista).
+\App\Core\Model::preventLazyLoading(Config::get('app.env') !== 'production');
 
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 

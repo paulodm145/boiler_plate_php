@@ -137,7 +137,15 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
   $query->paginate($list, 'id ASC')->map(fn (User $u) => $u->toArray());
   ```
 
-  Also: `whereNull`/`whereNotNull`, `whereIn`, `whereRaw($sql, $bindings)` for `OR` groups and dialect functions (`lowerEquals`, `utcNow`, `like`), `lockForUpdate()`, `exists()`, `count()`, several `orderBy()` calls. `update()`/`increment()`/`delete()` without a `where()` throw — a whole-table change is plain SQL, on purpose.
+  Also: `with()` (see below), `whereNull`/`whereNotNull`, `whereIn`, `whereRaw($sql, $bindings)` for `OR` groups and dialect functions (`lowerEquals`, `utcNow`, `like`), `lockForUpdate()`, `exists()`, `count()`, several `orderBy()` calls. `update()`/`increment()`/`delete()` without a `where()` throw — a whole-table change is plain SQL, on purpose.
+- **Relations and N+1:** relations (`hasMany`, `hasOne`, `belongsTo`, `belongsToMany`) are for the simple case — one or two related tables. A list that shows a relation loads it up front with `with()`: one extra query per relation (`WHERE ... IN`), whatever the number of rows.
+
+  ```php
+  Book::query()->with('author', 'tags')->orderBy('title')->get();   // 3 queries in total
+  Author::query()->with('books.cover')->get();                       // nested: at most 2 levels
+  ```
+
+  Outside production (`APP_ENV` not `production`, and always in the test runner) touching a relation that was not loaded on a model that came from a list of more than one throws `App\Core\LazyLoadingException` naming the `with()` to add; a single model (`find()`, `first()`) may still load lazily. In production it loads lazily instead of breaking the page. `with()` refuses more than two levels (`QueryBuilder::MAX_EAGER_DEPTH`): beyond that, or with aggregations, conditions across tables or reports, write the query in plain SQL.
 - **Plain SQL** (through `$this->database`) for joins, aggregations, subqueries, reports, upserts (`dialect()->upsert()`) and anything with SQL specific to one database (`ON CONFLICT`, `SKIP LOCKED`). Don't stretch the QueryBuilder to cover them.
 - **Where the access lives:** the repository is the entry point and calls the model. A plain CRUD with no rules may call the model directly from the Service (or the Controller) when a repository would be an empty pass-through — pick whatever avoids duplicated or empty code. Repositories still return arrays (`->toArray()`), never models, to the layers above.
 

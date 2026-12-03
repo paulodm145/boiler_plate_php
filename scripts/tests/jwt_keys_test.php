@@ -16,20 +16,6 @@ use App\Core\Jwt\TokenType;
 
 echo "\nJWT: Base64Url, chaves, config e relogio (ADR 0001)\n";
 
-/** Espera exatamente esta classe de excecao (assertThrows aceita qualquer uma). */
-function assertThrowsClass(string $class, callable $body, string $message = ''): void
-{
-    try {
-        $body();
-    } catch (Throwable $error) {
-        assertSame($class, $error::class, $message);
-
-        return;
-    }
-
-    throw new RuntimeException(($message !== '' ? $message . ' — ' : '') . 'esperava ' . $class . ', nada foi lancado');
-}
-
 function jwtHsEntry(string $kid, int $bytes = 32): string
 {
     return $kid . ':HS256:' . Base64Url::encode(random_bytes($bytes));
