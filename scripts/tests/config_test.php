@@ -129,10 +129,14 @@ it('sem APP_ENV, app.env assume producao (na duvida, esconde o que e de dev)', f
 });
 
 it('Env::load descarta a config lida antes do .env (o ErrorHandler sobe primeiro)', function (): void {
+    // Env::get le $_ENV e cai no getenv(): o .env carregado pelo runner tambem
+    // fez putenv('APP_NAME=...'), entao os dois precisam sair (e voltar).
     $original = $_ENV['APP_NAME'] ?? null;
+    $originalProcess = getenv('APP_NAME');
 
     try {
         unset($_ENV['APP_NAME']);
+        putenv('APP_NAME');
         Config::reset();
         assertSame('App', config('app.name'), 'lido antes do .env');
 
@@ -144,11 +148,11 @@ it('Env::load descarta a config lida antes do .env (o ErrorHandler sobe primeiro
     } finally {
         if ($original === null) {
             unset($_ENV['APP_NAME']);
-            putenv('APP_NAME');
         } else {
             $_ENV['APP_NAME'] = $original;
         }
 
+        putenv($originalProcess === false ? 'APP_NAME' : 'APP_NAME=' . $originalProcess);
         Config::reset();
     }
 });
