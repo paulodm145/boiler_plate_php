@@ -13,11 +13,13 @@ use RuntimeException;
 abstract class Model
 {
     protected $table;
-    // Sempre uma coluna inteira auto-increment — save() casta o valor lido
+    // Por padrao uma coluna inteira auto-increment — save() casta o valor lido
     // de lastInsertId() pra (int). Um identificador publico nao-inteiro
     // (uuid) fica em $uuidColumn, coexistindo com esta PK, nunca a
-    // substituindo.
+    // substituindo. Tabela cuja PK vem do codigo (ex.: jti) declara
+    // $incrementing = false.
     protected $primaryKey = 'id';
+    protected bool $incrementing = true;
     protected $fillable = [];
     protected $guarded = ['*'];
     protected $casts = [];
@@ -27,6 +29,9 @@ abstract class Model
     private $attributes = [];
     private $relations = [];
     private $exists = false;
+
+    // Conexao explicita desta instancia (a do repositorio que a buscou ou criou).
+    private ?Database $database = null;
 
     // Nome da conexao em config/database.php; null = a conexao padrao.
     protected ?string $connection = null;
@@ -60,11 +65,12 @@ abstract class Model
         return Database::connection($name);
     }
 
-    public static function hydrate(array $row): self
+    public static function hydrate(array $row, ?Database $database = null): self
     {
         $instance = new static();
         $instance->attributes = $row;
         $instance->exists = true;
+        $instance->database = $database;
 
         return $instance;
     }
@@ -77,9 +83,19 @@ abstract class Model
         return $model;
     }
 
-    public static function query(): QueryBuilder
+    /**
+     * Repositorios passam a propria conexao ($this->database), para os testes
+     * e as conexoes com nome continuarem valendo: User::query($this->database).
+     */
+    public static function query(?Database $database = null): QueryBuilder
     {
-        return new QueryBuilder(static::class);
+        return new QueryBuilder(static::class, $database);
+    }
+
+    /** @internal usado pelo QueryBuilder::create() */
+    public function useDatabase(?Database $database): void
+    {
+        $this->database = $database;
     }
 
     public static function find(int $id): ?self
@@ -229,7 +245,7 @@ abstract class Model
             throw new RuntimeException('Nao e possivel deletar um model que nao existe no banco.');
         }
 
-        static::connection()->execute(
+        $this->db()->execute(
             'DELETE FROM ' . $this->getTable() . ' WHERE ' . $this->primaryKey . ' = :' . $this->primaryKey,
             [$this->primaryKey => $this->attributes[$this->primaryKey]]
         );
@@ -283,9 +299,12 @@ abstract class Model
             . ' (' . implode(', ', $columns) . ')'
             . ' VALUES (' . implode(', ', $placeholders) . ')';
 
-        static::connection()->execute($sql, $this->attributes);
+        $this->db()->execute($sql, $this->attributes);
 
-        $this->attributes[$this->primaryKey] = (int) static::connection()->lastInsertId();
+        if ($this->incrementing) {
+            $this->attributes[$this->primaryKey] = (int) $this->db()->lastInsertId();
+        }
+
         $this->exists = true;
     }
 
@@ -308,7 +327,12 @@ abstract class Model
         $sql = 'UPDATE ' . $this->getTable() . ' SET ' . implode(', ', $assignments)
             . ' WHERE ' . $this->primaryKey . ' = :' . $this->primaryKey;
 
-        static::connection()->execute($sql, $params);
+        $this->db()->execute($sql, $params);
+    }
+
+    private function db(): Database
+    {
+        return $this->database ?? static::connection();
     }
 
     private function isRelationMethod(string $name): bool

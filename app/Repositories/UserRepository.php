@@ -2,114 +2,100 @@
 
 namespace App\Repositories;
 
-use App\Helpers\Uuid;
+use App\Core\QueryBuilder;
 use App\Database\Page;
-use App\Database\Paginator;
 use App\Http\ListQuery;
+use App\Models\User;
 
 class UserRepository extends Repository
 {
     /** Colunas ordenaveis da listagem: chave da URL => coluna. */
     public const SORTABLE = ['name' => 'name', 'email' => 'email', 'created' => 'created_at'];
 
+    private const TOKEN_COLUMNS = ['id', 'uuid', 'name', 'email', 'token_version'];
+
     public function findByEmail(string $email): ?array
     {
-        return $this->database->fetch(
-            'SELECT id, uuid, name, email, password FROM users WHERE '
-                . $this->database->dialect()->lowerEquals('email', 'email') . ' LIMIT 1',
-            ['email' => $email]
-        );
+        return $this->users()
+            ->select('id', 'uuid', 'name', 'email', 'password')
+            ->whereRaw($this->database->dialect()->lowerEquals('email', 'email'), ['email' => $email])
+            ->first()?->toArray();
     }
 
     public function findByUuid(string $uuid): ?array
     {
-        return $this->database->fetch(
-            'SELECT id, uuid, name, email FROM users WHERE uuid = :uuid LIMIT 1',
-            ['uuid' => $uuid]
-        );
+        return $this->users()->select('id', 'uuid', 'name', 'email')->where('uuid', $uuid)->first()?->toArray();
     }
 
     public function all(): array
     {
-        return $this->database->fetchAll('SELECT id, uuid, name, email, created_at FROM users ORDER BY name');
+        return $this->users()->select('id', 'uuid', 'name', 'email', 'created_at')->orderBy('name')->toArray();
     }
 
     /** Listagem do admin: busca por nome ou e-mail, sem id interno nem hash. */
     public function paginate(ListQuery $list): Page
     {
-        $sql = 'SELECT uuid, name, email, created_at FROM users';
-        $params = [];
+        $query = $this->users()->select('uuid', 'name', 'email', 'created_at');
 
         if ($list->search() !== '') {
             // Um placeholder por ocorrencia: com prepares nativos o mesmo nome nao pode repetir.
             $like = $this->database->dialect()->like();
-            $sql .= ' WHERE name ' . $like . ' :q_name OR email ' . $like . ' :q_email';
-            $params = ['q_name' => '%' . $list->search() . '%', 'q_email' => '%' . $list->search() . '%'];
+            $query->whereRaw(
+                'name ' . $like . ' :q_name OR email ' . $like . ' :q_email',
+                ['q_name' => '%' . $list->search() . '%', 'q_email' => '%' . $list->search() . '%']
+            );
         }
 
-        return Paginator::sql($this->database, $sql, $params, $list, 'id ASC');
+        return $query->paginate($list, 'id ASC')->map(static fn (User $user): array => $user->toArray());
     }
 
     public function count(): int
     {
-        return (int) $this->database->fetch('SELECT COUNT(*) AS total FROM users')['total'];
+        return $this->users()->count();
     }
 
     public function find(int $id): ?array
     {
-        return $this->database->fetch(
-            'SELECT id, uuid, name, email FROM users WHERE id = :id LIMIT 1',
-            ['id' => $id]
-        );
+        return $this->users()->select('id', 'uuid', 'name', 'email')->where('id', $id)->first()?->toArray();
     }
 
     public function create(array $data): void
     {
-        $this->database->execute(
-            'INSERT INTO users (uuid, name, email, password) VALUES (:uuid, :name, :email, :password)',
-            [
-                'uuid' => Uuid::v4(),
-                'name' => trim($data['name']),
-                'email' => trim($data['email']),
-                'password' => password_hash((string) $data['password'], PASSWORD_DEFAULT),
-            ]
-        );
+        $this->users()->create([
+            'name' => trim($data['name']),
+            'email' => trim($data['email']),
+            'password' => password_hash((string) $data['password'], PASSWORD_DEFAULT),
+        ]);
     }
 
     public function update(int $id, array $data): void
     {
-        $params = [
-            'name' => trim($data['name']),
-            'email' => trim($data['email']),
-            'id' => $id,
-        ];
-        $passwordSql = '';
+        $values = ['name' => trim($data['name']), 'email' => trim($data['email']), 'updated_at' => gmdate('Y-m-d H:i:s')];
 
-        if (trim((string) ($data['password'] ?? '')) !== '') {
-            // Senha nova invalida os tokens da API ja emitidos (ADR 0001): a versao
-            // sobe no mesmo UPDATE, para nenhum caminho de troca de senha esquecer.
-            $passwordSql = ', password = :password, token_version = token_version + 1';
-            $params['password'] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
+        if (trim((string) ($data['password'] ?? '')) === '') {
+            $this->users()->where('id', $id)->update($values);
+
+            return;
         }
 
-        $this->database->execute(
-            'UPDATE users SET name = :name, email = :email' . $passwordSql . ', updated_at = CURRENT_TIMESTAMP WHERE id = :id',
-            $params
-        );
+        // Senha nova invalida os tokens da API ja emitidos (ADR 0001): a versao
+        // sobe no mesmo UPDATE, para nenhum caminho de troca de senha esquecer.
+        $values['password'] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
+        $this->users()->where('id', $id)->increment('token_version', 1, $values);
     }
 
     public function delete(int $id): void
     {
-        $this->database->execute('DELETE FROM users WHERE id = :id', ['id' => $id]);
+        $this->users()->where('id', $id)->delete();
     }
 
     /** Troca a senha e sobe token_version (invalida access e refresh tokens da API, ADR 0001). */
     public function updatePassword(int $id, string $plainPassword): void
     {
-        $this->database->execute(
-            'UPDATE users SET password = :password, token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
-            ['password' => password_hash($plainPassword, PASSWORD_DEFAULT), 'id' => $id]
-        );
+        $this->users()->where('id', $id)->increment('token_version', 1, [
+            'password' => password_hash($plainPassword, PASSWORD_DEFAULT),
+            'updated_at' => gmdate('Y-m-d H:i:s'),
+        ]);
     }
 
     /*
@@ -121,27 +107,18 @@ class UserRepository extends Repository
     /** Usuario para a API (JWT): sem senha, com token_version. */
     public function findForTokenByUuid(string $uuid): ?array
     {
-        return $this->database->fetch(
-            'SELECT id, uuid, name, email, token_version FROM users WHERE uuid = :uuid LIMIT 1',
-            ['uuid' => $uuid]
-        );
+        return $this->users()->select(...self::TOKEN_COLUMNS)->where('uuid', $uuid)->first()?->toArray();
     }
 
     public function findForTokenById(int $id): ?array
     {
-        return $this->database->fetch(
-            'SELECT id, uuid, name, email, token_version FROM users WHERE id = :id LIMIT 1',
-            ['id' => $id]
-        );
+        return $this->users()->select(...self::TOKEN_COLUMNS)->where('id', $id)->first()?->toArray();
     }
 
     /** Sobe token_version sem trocar a senha (logout de todos os dispositivos). */
     public function incrementTokenVersion(int $id): void
     {
-        $this->database->execute(
-            'UPDATE users SET token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
-            ['id' => $id]
-        );
+        $this->users()->where('id', $id)->increment('token_version', 1, ['updated_at' => gmdate('Y-m-d H:i:s')]);
     }
 
     public function verifyPassword(string $plain, array $user): bool
@@ -157,13 +134,10 @@ class UserRepository extends Repository
         }
 
         if (strlen($hash) === 32 && hash_equals($hash, md5($plain))) {
-            $this->database->execute(
-                'UPDATE users SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
-                [
-                    'password' => password_hash($plain, PASSWORD_DEFAULT),
-                    'id' => (int) $user['id'],
-                ]
-            );
+            $this->users()->where('id', (int) $user['id'])->update([
+                'password' => password_hash($plain, PASSWORD_DEFAULT),
+                'updated_at' => gmdate('Y-m-d H:i:s'),
+            ]);
 
             return true;
         }
@@ -173,6 +147,11 @@ class UserRepository extends Repository
 
     public function deleteByEmail(string $email): void
     {
-        $this->database->execute('DELETE FROM users WHERE email = :email', ['email' => $email]);
+        $this->users()->where('email', $email)->delete();
+    }
+
+    private function users(): QueryBuilder
+    {
+        return User::query($this->database);
     }
 }

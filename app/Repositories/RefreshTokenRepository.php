@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\QueryBuilder;
+use App\Models\RefreshToken;
+
 /**
  * Refresh tokens opacos (ADR 0001). So o SHA-256 do token e gravado; quem
  * chama passa o hash, nunca o valor puro. Tempos entram como timestamp Unix
@@ -15,7 +18,7 @@ namespace App\Repositories;
  */
 class RefreshTokenRepository extends Repository
 {
-    private const COLUMNS = 'id, user_id, family_id, token_version, expires_at, revoked_at, replaced_by_id';
+    private const COLUMNS = ['id', 'user_id', 'family_id', 'token_version', 'expires_at', 'revoked_at', 'replaced_by_id'];
     private const USER_AGENT_MAX = 255;
 
     public function create(
@@ -28,31 +31,22 @@ class RefreshTokenRepository extends Repository
         ?string $userAgent = null,
         ?string $ipAddress = null,
     ): int {
-        $this->database->execute(
-            'INSERT INTO refresh_tokens (user_id, token_hash, family_id, token_version, expires_at, user_agent, ip_address, created_at, updated_at)
-             VALUES (:user_id, :token_hash, :family_id, :token_version, :expires_at, :user_agent, :ip_address, :created_at, :updated_at)',
-            [
-                'user_id' => $userId,
-                'token_hash' => $tokenHash,
-                'family_id' => $familyId,
-                'token_version' => $tokenVersion,
-                'expires_at' => self::utc($expiresAt),
-                'user_agent' => self::userAgent($userAgent),
-                'ip_address' => self::ipAddress($ipAddress),
-                'created_at' => self::utc($now),
-                'updated_at' => self::utc($now),
-            ]
-        );
-
-        return (int) $this->database->lastInsertId();
+        return (int) $this->tokens()->create([
+            'user_id' => $userId,
+            'token_hash' => $tokenHash,
+            'family_id' => $familyId,
+            'token_version' => $tokenVersion,
+            'expires_at' => self::utc($expiresAt),
+            'user_agent' => self::userAgent($userAgent),
+            'ip_address' => self::ipAddress($ipAddress),
+            'created_at' => self::utc($now),
+            'updated_at' => self::utc($now),
+        ])->id;
     }
 
     public function findByHash(string $tokenHash): ?array
     {
-        return $this->database->fetch(
-            'SELECT ' . self::COLUMNS . ' FROM refresh_tokens WHERE token_hash = :hash',
-            ['hash' => $tokenHash]
-        );
+        return $this->tokens()->select(...self::COLUMNS)->where('token_hash', $tokenHash)->first()?->toArray();
     }
 
     /**
@@ -62,40 +56,33 @@ class RefreshTokenRepository extends Repository
      */
     public function findByHashForUpdate(string $tokenHash): ?array
     {
-        return $this->database->fetch(
-            'SELECT ' . self::COLUMNS . ' FROM refresh_tokens WHERE token_hash = :hash FOR UPDATE',
-            ['hash' => $tokenHash]
-        );
+        return $this->tokens()
+            ->select(...self::COLUMNS)
+            ->where('token_hash', $tokenHash)
+            ->lockForUpdate()
+            ->first()?->toArray();
     }
 
     /** Marca o token como usado na rotacao; false se ja estava revogado. */
     public function markRotated(int $id, int $replacedById, int $now): bool
     {
-        return $this->database->query(
-            'UPDATE refresh_tokens SET revoked_at = :revoked_at, replaced_by_id = :replaced_by_id, updated_at = :updated_at
-             WHERE id = :id AND revoked_at IS NULL',
-            ['revoked_at' => self::utc($now), 'replaced_by_id' => $replacedById, 'updated_at' => self::utc($now), 'id' => $id]
-        )->rowCount() === 1;
+        return $this->tokens()->where('id', $id)->whereNull('revoked_at')->update([
+            'revoked_at' => self::utc($now),
+            'replaced_by_id' => $replacedById,
+            'updated_at' => self::utc($now),
+        ]) === 1;
     }
 
     /** Revoga todos os tokens ainda ativos da familia; devolve quantos. */
     public function revokeFamily(string $familyId, int $now): int
     {
-        return $this->database->query(
-            'UPDATE refresh_tokens SET revoked_at = :revoked_at, updated_at = :updated_at
-             WHERE family_id = :family_id AND revoked_at IS NULL',
-            ['revoked_at' => self::utc($now), 'updated_at' => self::utc($now), 'family_id' => $familyId]
-        )->rowCount();
+        return $this->tokens()->where('family_id', $familyId)->whereNull('revoked_at')->update(self::revoked($now));
     }
 
     /** Revoga todos os tokens ativos do usuario (logout geral, troca de senha). */
     public function revokeAllForUser(int $userId, int $now): int
     {
-        return $this->database->query(
-            'UPDATE refresh_tokens SET revoked_at = :revoked_at, updated_at = :updated_at
-             WHERE user_id = :user_id AND revoked_at IS NULL',
-            ['revoked_at' => self::utc($now), 'updated_at' => self::utc($now), 'user_id' => $userId]
-        )->rowCount();
+        return $this->tokens()->where('user_id', $userId)->whereNull('revoked_at')->update(self::revoked($now));
     }
 
     /**
@@ -104,16 +91,23 @@ class RefreshTokenRepository extends Repository
      */
     public function pruneExpired(int $now): int
     {
-        return $this->database->query(
-            'DELETE FROM refresh_tokens WHERE expires_at < :now',
-            ['now' => self::utc($now)]
-        )->rowCount();
+        return $this->tokens()->where('expires_at', '<', self::utc($now))->delete();
     }
 
     /** expires_at da linha como timestamp Unix (a coluna esta em UTC). */
     public static function expiresAt(array $row): int
     {
         return (int) strtotime($row['expires_at'] . ' UTC');
+    }
+
+    private function tokens(): QueryBuilder
+    {
+        return RefreshToken::query($this->database);
+    }
+
+    private static function revoked(int $now): array
+    {
+        return ['revoked_at' => self::utc($now), 'updated_at' => self::utc($now)];
     }
 
     private static function utc(int $timestamp): string
