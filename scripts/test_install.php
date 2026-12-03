@@ -350,6 +350,7 @@ require_once __DIR__ . '/tests/api_test.php';
 require_once __DIR__ . '/tests/model_test.php';
 require_once __DIR__ . '/tests/asset_test.php';
 require_once __DIR__ . '/tests/icon_test.php';
+require_once __DIR__ . '/tests/menu_test.php';
 require_once __DIR__ . '/tests/database_test.php';
 require_once __DIR__ . '/tests/dialect_test.php';
 require_once __DIR__ . '/tests/mysql_to_pgsql_test.php';
