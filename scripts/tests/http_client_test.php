@@ -101,6 +101,22 @@ it('resposta para stream que ja gravou bytes nao repete', function (): void {
     assertSame('metade', stream_get_contents($sink));
 });
 
+it('erro de rede depois de gravar parte no stream nao repete (nao duplica bytes)', function (): void {
+    $sink = fopen('php://memory', 'w+b');
+    $fake = new FakeTransport([
+        static function (HttpRequest $request): HttpResponse {
+            fwrite($request->sink, 'metade');
+            throw new HttpException('conexao caiu');
+        },
+        new HttpResponse(200, [], '', 0),
+    ]);
+
+    assertThrowsClass(HttpException::class, fn () => httpClientForTest($fake)->send(new HttpRequest('GET', 'https://exemplo.test/x', sink: $sink)));
+    assertSame(1, count($fake->requests));
+    rewind($sink);
+    assertSame('metade', stream_get_contents($sink));
+});
+
 it('HttpRequest recusa corpo em texto e em arquivo juntos, e esquema que nao e http(s)', function (): void {
     assertThrowsClass(InvalidArgumentException::class, fn () => new HttpRequest('PUT', 'https://exemplo.test/x', [], 'a', bodyFile: __FILE__));
     assertThrowsClass(InvalidArgumentException::class, fn () => new HttpRequest('GET', 'file:///etc/passwd'));

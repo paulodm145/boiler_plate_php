@@ -82,7 +82,7 @@ AWS_BUCKET=meu-bucket
 
 ## Configurar o Google Drive
 
-Os arquivos ficam dentro de uma pasta (`GOOGLE_DRIVE_FOLDER_ID`, o final da URL da pasta). Cada segmento do caminho vira uma subpasta e o arquivo leva o último segmento como nome. A aplicação acha arquivos e pastas por uma marca própria (`appProperties`), nunca pelo nome; mexer à mão nos arquivos dentro da pasta não é sincronizado.
+Os arquivos ficam dentro de uma pasta (`GOOGLE_DRIVE_FOLDER_ID`, o final da URL da pasta). Cada segmento do caminho vira uma subpasta e o arquivo leva o último segmento como nome. A aplicação acha arquivos e pastas por uma marca própria (`appProperties`), nunca pelo nome; mexer à mão nos arquivos dentro da pasta não é sincronizado. Essa marca só é visível para o projeto do Google Cloud que a gravou: trocar a conta de serviço ou o cliente OAuth por um de **outro projeto** deixa os arquivos já enviados invisíveis para a aplicação (migre antes com `storage-copy`).
 
 **Conta de serviço** (Google Workspace, Drive compartilhado):
 

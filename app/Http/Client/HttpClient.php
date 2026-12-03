@@ -8,7 +8,7 @@ use App\Core\Logger;
  * Cliente HTTP de saida (ADR 0002, regra 7): nova tentativa em 429, 5xx e
  * erro de rede, com espera exponencial e jitter, respeitando Retry-After.
  * So repete requisicao repetivel (idempotente ou retryable: true) e que ainda
- * nao gravou bytes no sink. Devolve a ultima resposta (quem chama olha o
+ * nao gravou bytes no sink (nem quando a conexao cai no meio do download). Devolve a ultima resposta (quem chama olha o
  * status); erro de rede na ultima tentativa vira HttpException. Log sem
  * query string e sem cabecalhos.
  */
@@ -31,10 +31,15 @@ final class HttpClient
     public function send(HttpRequest $request): HttpResponse
     {
         for ($attempt = 1; ; $attempt++) {
+            $sinkStart = $request->sink !== null ? ftell($request->sink) : false;
+
             try {
                 $response = $this->transport->send($request);
             } catch (HttpException $failure) {
-                if ($attempt >= $this->attempts || !$request->retryable) {
+                // A conexao caiu no meio de um download: repetir duplicaria bytes no stream.
+                $wroteToSink = $request->sink !== null && ftell($request->sink) !== $sinkStart;
+
+                if ($attempt >= $this->attempts || !$request->retryable || $wroteToSink) {
                     Logger::warning('Requisicao HTTP falhou.', ['request' => $request->describe(), 'attempts' => $attempt]);
                     throw $failure;
                 }
