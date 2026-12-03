@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 /*
  * Apaga refresh tokens e entradas da denylist ja vencidos (apagamento fisico,
- * ADR 0001). Para o cron, ex.: diariamente as 3h:
- *
- *   0 3 * * * php /caminho/do/projeto/scripts/jwt_prune_tokens.php
- *
- * Sem cron (hospedagem so com FTP), o login da API ja faz esta limpeza em ~2%
- * das emissoes. Nao depende da config do JWT: so do banco.
+ * ADR 0001), na hora. A limpeza de rotina e a tarefa agendada jwt:prune
+ * (schedule.php, todo dia as 3h20); este script e para rodar a mao. Nao
+ * depende da config do JWT: so do banco.
  */
 
 use App\Core\Autoloader;
