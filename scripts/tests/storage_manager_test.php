@@ -105,3 +105,23 @@ it('UploadService grava no disco pedido pelo nome', function (): void {
         Storage::reset();
     }
 });
+
+it('LocalDisk::files lista os caminhos relativos e pula ocultos e a passagem', function (): void {
+    $root = tempDir();
+    $disk = new LocalDisk($root);
+    $file = tempDir() . '/x';
+    file_put_contents($file, 'x');
+    $disk->put('a/1.txt', $file);
+    $disk->put('a/b/2.txt', $file);
+    $disk->put('c.txt', $file);
+    mkdir($root . '/.staging');
+    file_put_contents($root . '/.staging/tmp', 'x');
+    file_put_contents($root . '/.htaccess', 'x');
+    $all = iterator_to_array($disk->files(), false);
+    sort($all);
+
+    assertSame(['a/1.txt', 'a/b/2.txt', 'c.txt'], $all);
+    $some = iterator_to_array($disk->files('a/b'), false);
+    assertSame(['a/b/2.txt'], $some);
+    assertSame([], iterator_to_array($disk->files('nao'), false));
+});

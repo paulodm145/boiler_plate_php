@@ -237,13 +237,13 @@ it('StorageManager monta o disco google e exige o que cada modo precisa', functi
         assertTrue((new StorageManager())->disk('drive') instanceof GoogleDriveDisk);
 
         Config::set('filesystems.disks.drive', googleDriveTestConfig(['auth' => 'service_account', 'credentials' => '']));
-        assertThrows(fn () => (new StorageManager())->disk('drive'));
+        assertThrowsClass(InvalidArgumentException::class, fn () => (new StorageManager())->disk('drive'));
 
         Config::set('filesystems.disks.drive', googleDriveTestConfig(['refresh_token' => '']));
-        assertThrows(fn () => (new StorageManager())->disk('drive'));
+        assertThrowsClass(InvalidArgumentException::class, fn () => (new StorageManager())->disk('drive'));
 
         Config::set('filesystems.disks.drive', googleDriveTestConfig(['auth' => 'outro']));
-        assertThrows(fn () => (new StorageManager())->disk('drive'));
+        assertThrowsClass(InvalidArgumentException::class, fn () => (new StorageManager())->disk('drive'));
     } finally {
         Config::reset('filesystems');
     }

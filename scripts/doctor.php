@@ -24,6 +24,8 @@ $checks[] = Doctor::drivers([
     'lock' => (string) Config::get('lock.driver', 'database'),
 ]);
 $checks[] = Doctor::writable($rootPath . '/storage/logs', 'storage/logs');
+$checks[] = Doctor::writable($rootPath . '/storage/uploads', 'storage/uploads');
+$checks[] = Doctor::filesystems((string) Config::get('filesystems.default', 'local'), (array) Config::get('filesystems.disks', []), get_loaded_extensions());
 
 try {
     $database = Database::shared();

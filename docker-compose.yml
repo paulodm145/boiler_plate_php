@@ -36,7 +36,7 @@ services:
     container_name: prb_admin_php_worker
     restart: unless-stopped
     user: www-data
-    command: php scripts/queue-work.php --queue=default --sleep=3 --max-time=3600
+    command: php scripts/queue-work.php --queue=default,emails,files --sleep=3 --max-time=3600
     volumes:
       - ./:/var/www/html
       - ./.env.docker:/var/www/html/.env

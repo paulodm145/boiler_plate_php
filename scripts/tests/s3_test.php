@@ -136,7 +136,7 @@ it('multipart com parte falhando aborta o envio e lanca', function (): void {
         new HttpResponse(204),
     ]);
 
-    assertThrows(fn () => s3FakeDisk($fake, ['multipart_threshold' => 15, 'multipart_part_size' => 10])->put('g.bin', $file), StorageException::class);
+    assertThrowsClass(StorageException::class, fn () => s3FakeDisk($fake, ['multipart_threshold' => 15, 'multipart_part_size' => 10])->put('g.bin', $file));
     assertSame('DELETE', $fake->requests[3]->method);
     assertContains('uploadId=up-2', $fake->requests[3]->url);
 });
@@ -156,7 +156,7 @@ it('erro inesperado vira StorageException com o codigo da AWS e sem segredo', fu
 it('CopyObject com 200 e <Error> no corpo nao conta como movido', function (): void {
     $fake = new FakeTransport([new HttpResponse(200, [], '<Error><Code>InternalError</Code></Error>')]);
 
-    assertThrows(fn () => s3FakeDisk($fake)->move('a.txt', 'b.txt'), StorageException::class);
+    assertThrowsClass(StorageException::class, fn () => s3FakeDisk($fake)->move('a.txt', 'b.txt'));
     assertSame(1, count($fake->requests), 'a origem nao e apagada');
 });
 
@@ -168,8 +168,8 @@ it('temporaryUrl forca tipo e disposition e recusa mais de 15 minutos', function
     assertContains('X-Amz-Expires=300', $url);
     assertContains('response-content-type=application%2Fpdf', $url);
     assertContains('response-content-disposition=attachment%3B%20filename%3D%22a.pdf%22', $url);
-    assertThrows(fn () => $disk->temporaryUrl('a.pdf', awsExampleTime()->modify('+901 seconds'), 'application/pdf', 'attachment'));
-    assertThrows(fn () => $disk->temporaryUrl('a.pdf', awsExampleTime(), 'application/pdf', 'attachment'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => $disk->temporaryUrl('a.pdf', awsExampleTime()->modify('+901 seconds'), 'application/pdf', 'attachment'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => $disk->temporaryUrl('a.pdf', awsExampleTime(), 'application/pdf', 'attachment'));
 });
 
 it('StorageManager monta o disco s3 e recusa config incompleta sem mostrar valores', function (): void {

@@ -48,6 +48,7 @@ Two things to know before trusting a run:
   ```bash
   docker compose exec db mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS app_test; GRANT ALL PRIVILEGES ON app_test.* TO 'user'@'%'; FLUSH PRIVILEGES;"
   ```
+- **S3 run:** `docker compose --profile s3 up -d`, then add `-e TEST_S3_ENDPOINT=http://minio:9000 -e TEST_S3_KEY=user -e TEST_S3_SECRET=password12345` to run `diskContract` against MinIO; without it those tests are skipped. Google Drive runs against an in-memory fake API (`scripts/tests/fakes/FakeDriveApi.php`).
 - **Queue, cache, locks, scheduler and search have different SQL per database:** whoever touches `App\Lock`, `App\Cache`, `App\Queue`, `App\Scheduling` or `App\Search` (or their migrations 006–009) runs the suite on **both** MySQL and PostgreSQL before committing. Their tests build tables from the real migrations (`runMigrationFixture()`), not from translated MySQL DDL, and need two sessions at once (`testConnection()`). Driver contracts have reusable test cases in `scripts/tests/contracts/` — a new backend (Redis) must pass the same functions.
 - **Never run the suite concurrently against the same `TEST_DB_DATABASE`.** Every fixture's `testDatabase()` call does `DROP TABLE IF EXISTS` + `CREATE TABLE` for whatever that test file needs — two `scripts/test_install.php` processes running at once race on the same schema and produce failures that look real but vanish on the next solo run. If a run reports failures, re-run once, alone, before trusting the result.
 
@@ -153,7 +154,7 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Never read the `.env` outside `config/`.** Each `config/<name>.php` returns an array and is the only place that calls `Env::get()`, converting to the right type there (`'debug' => Env::get('APP_DEBUG', 'false') === 'true'`). Everything else reads `config('app.url')` / `Config::get('mail.smtp.host', '')` (dot notation; the file is read once per process). `scripts/tests/env_usage_test.php` fails the suite if `Env::get`, `getenv` or `$_ENV[` shows up in `app/`, `public/` or `routes.php`. New setting: add the variable to `.env.example`, read it in the matching `config/*.php` (create one per area: `cache.php`, `queue.php`...), use `config()` in code. Tests change values with `Config::set('mail.transport', 'log')` and undo with `Config::reset('mail')` in a `finally` (never `putenv`). `Env::load()` resets the config cache, because `ErrorHandler` reads config before the `.env` is loaded.
 
-Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`).
+Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`), `filesystems.php` (`default`, `staging`, `disks.*`).
 
 **DI container (`App\Core\Container`)**, small and explicit:
 
@@ -352,20 +353,27 @@ $list->isPartial() ? View::render('admin/partials/clients-table', $data) : View:
 - Views: `$list->sortLink('Nome', 'name')` for sortable `<th>`, `admin/partials/pagination.php`, `admin/partials/page-size.php`, and `public/assets/js/live-grid.js` (wrap in `data-live-grid` with a GET `form[data-grid-filters]` and `[data-grid-results]`; without JS the page still works). See `app/Views/admin/users.php`.
 - `public/assets/js/admin-table.js` (everything client-side) is still there for **small** lists (dozens of rows); anything that can grow uses `ListQuery`.
 
-## Files (upload & download)
+## Files (upload & download, local / S3 / Google Drive)
+
+Full guide: **`docs/arquivos.md`**. Rules: **`docs/adr/0002-armazenamento-de-arquivos-em-discos.md`** (immutable: only through the `Disk` contract; the row stores disk name + relative path only; every adapter calls `StoragePath::assertSafe`; private by default; credentials only in config, never in logs/jobs/DB; optional capabilities as separate interfaces; no SDK; every adapter passes `diskContract()`).
 
 ```php
-$result = (new UploadService())->store($_FILES['contract'] ?? null, 'contracts', 5 * 1024 * 1024, MimeTypes::DOCUMENTS);
-// ok: ['path' => 'contracts/2026/11/<uuid>.pdf', 'disk' => 'local', 'mime', 'size', 'original_name']  → save in the row
+$result = (new UploadService())->store($_FILES['contract'] ?? null, 'contracts', 5 * 1024 * 1024, MimeTypes::DOCUMENTS, disk: 's3');
+// ok: ['path' => 'contracts/2026/11/<uuid>.pdf', 'disk' => 's3', 'mime', 'size', 'original_name', 'pending' => false]  → save in the row
 // fail: missing_file | upload_failed | file_too_large | invalid_type | could_not_save
 
-FileResponse::send(new StoredFile(new LocalDisk($root . '/storage/uploads'), $row['path'], $row['mime'], $row['original_name'], inline: true));
+FileResponse::send(new StoredFile(Storage::disk($row['disk']), $row['path'], $row['mime'], $row['original_name'], inline: true));
+Storage::disk($row['disk'])->delete($row['path']);
 ```
 
-- The type is **always** detected from the content (`finfo`, `App\Storage\MimeTypes`) against the caller's allowlist (`MimeTypes::IMAGES`, `DOCUMENTS`, `SPREADSHEETS`, or your own `mime => ext` map); the browser's `type` and the file name's extension are never trusted. Size is the real file size. The stored name is `<uuid>.<ext>` under `storage/uploads/<folder>/<YYYY>/<MM>/` (outside the web, `storage/uploads/.htaccess` denies all); the cleaned original name (`FileName::clean`) is only for display/download. `move_uploaded_file` guarantees the file came from this request's upload.
-- `FileResponse` is the **only** way a stored file reaches the browser: `nosniff`, CSP `sandbox`, RFC 6266 `Content-Disposition` (`ContentDisposition::header`), and `inline` only for raster images and PDF — SVG/HTML always download. Check permission before calling it.
+- Disks are named in `config/filesystems.php` (`local`, `s3`, `google`; `FILESYSTEM_DISK` is the default) and built by `StorageManager` (singleton) behind the `Storage` facade. `Disk`: `put($path, $localFile, ['mime' => ...])`, `exists`, `size`, `delete`, `move`, `deleteDirectory`, `writeTo($path, $stream)`, `download($path)` (temp local file, caller deletes). Capabilities: `LocalPaths` (`absolutePath`, local only) and `TemporaryUrls` (S3 signed URL, max 15 min). Check with `instanceof`, never by driver name.
+- The type is **always** detected from the content (`finfo`, `App\Storage\MimeTypes`) against the caller's allowlist (`MimeTypes::IMAGES`, `DOCUMENTS`, `SPREADSHEETS`, or your own `mime => ext` map); the browser's `type` and the file name's extension are never trusted. Size is the real file size. The stored name is `<uuid>.<ext>` under `<folder>/<YYYY>/<MM>/`; the cleaned original name (`FileName::clean`) is only for display/download. `move_uploaded_file` guarantees the file came from this request's upload.
+- `async: true` (+ optional `then: ['job' => X::class, 'data' => [...]]`) writes to the staging disk (`filesystems.staging`, local) and queues `TransferFileJob` on the `files` queue; the row is born with the target disk and `pending => true`, and the `then` job marks it ready.
+- `FileResponse` is the **only** way a stored file reaches the browser: `nosniff`, CSP `sandbox`, RFC 6266 `Content-Disposition` (`ContentDisposition::header`), and `inline` only for raster images and PDF; SVG/HTML always download. Default is proxy; `redirect: true` sends a 302 to a 5-minute signed URL that forces the same headers (disks with `TemporaryUrls` only). Check permission before calling it.
+- Outgoing HTTP goes through `App\Http\Client\HttpClient` (curl, retry on 429/5xx/network with backoff, no query string or headers in logs); tests use `FakeTransport`. S3 is SigV4 by hand (`S3Signer`, checked against the AWS examples); Drive uses `GoogleAccessToken` (service account JWT RS256 or OAuth refresh token, cached in `Cache::`).
 - Validation side: `'contract' => 'required|file|mimes:pdf|max_size:5120'` (same `MimeTypes` map). Multiple files in one field: `UploadedFiles::fromField($_FILES['docs'])`.
-- `UploadService::removeStaleStaging(time() - 3600)` cleans interrupted uploads (cron).
+- `UploadService::removeStaleStaging(time() - 3600)` cleans interrupted uploads (cron). `scripts/storage-check.php` tests every configured disk; `scripts/storage-copy.php --from=local --to=s3` migrates files (rows untouched).
+- Tests swap a disk with `Storage::swap('s3', new LocalDisk(tempDir(), 's3'))` and undo with `Storage::reset()` in `finally`.
 
 ## Export (CSV, PDF, Excel)
 

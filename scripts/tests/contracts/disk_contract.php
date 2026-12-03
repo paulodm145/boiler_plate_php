@@ -118,12 +118,12 @@ function diskContract(string $label, callable $makeDisk): void
         $file = $localFile('x');
 
         foreach (['../fora.txt', '/abs.txt', 'a//b.txt', "a\0b", 'a\\b.txt', ''] as $path) {
-            assertThrows(fn () => $disk->put($path, $file), 'put ' . json_encode($path));
-            assertThrows(fn () => $disk->exists($path), 'exists ' . json_encode($path));
-            assertThrows(fn () => $disk->delete($path), 'delete ' . json_encode($path));
+            assertThrowsClass(InvalidArgumentException::class, fn () => $disk->put($path, $file), 'put ' . json_encode($path));
+            assertThrowsClass(InvalidArgumentException::class, fn () => $disk->exists($path), 'exists ' . json_encode($path));
+            assertThrowsClass(InvalidArgumentException::class, fn () => $disk->delete($path), 'delete ' . json_encode($path));
         }
 
-        assertThrows(fn () => $disk->move('a.txt', '../b.txt'));
-        assertThrows(fn () => $disk->deleteDirectory('../'));
+        assertThrowsClass(InvalidArgumentException::class, fn () => $disk->move('a.txt', '../b.txt'));
+        assertThrowsClass(InvalidArgumentException::class, fn () => $disk->deleteDirectory('../'));
     });
 }

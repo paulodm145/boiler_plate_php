@@ -320,6 +320,7 @@ require_once __DIR__ . '/tests/contracts/disk_contract.php';
 require_once __DIR__ . '/tests/storage_manager_test.php';
 require_once __DIR__ . '/tests/s3_test.php';
 require_once __DIR__ . '/tests/google_drive_test.php';
+require_once __DIR__ . '/tests/storage_transfer_test.php';
 require_once __DIR__ . '/tests/storage_test.php';
 require_once __DIR__ . '/tests/file_response_test.php';
 require_once __DIR__ . '/tests/csv_export_test.php';

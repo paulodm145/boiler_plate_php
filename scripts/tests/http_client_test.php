@@ -67,7 +67,7 @@ it('depois das tentativas devolve a ultima resposta de erro', function (): void 
 it('depois das tentativas, erro de rede vira HttpException', function (): void {
     $fake = new FakeTransport([new HttpException('a'), new HttpException('b'), new HttpException('c')]);
 
-    assertThrows(fn () => httpClientForTest($fake)->send(new HttpRequest('GET', 'https://exemplo.test/x')), HttpException::class);
+    assertThrowsClass(HttpException::class, fn () => httpClientForTest($fake)->send(new HttpRequest('GET', 'https://exemplo.test/x')));
     assertSame(3, count($fake->requests));
 });
 
@@ -102,9 +102,9 @@ it('resposta para stream que ja gravou bytes nao repete', function (): void {
 });
 
 it('HttpRequest recusa corpo em texto e em arquivo juntos, e esquema que nao e http(s)', function (): void {
-    assertThrows(fn () => new HttpRequest('PUT', 'https://exemplo.test/x', [], 'a', bodyFile: __FILE__));
-    assertThrows(fn () => new HttpRequest('GET', 'file:///etc/passwd'));
-    assertThrows(fn () => new HttpRequest('GET', 'ftp://exemplo.test/x'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => new HttpRequest('PUT', 'https://exemplo.test/x', [], 'a', bodyFile: __FILE__));
+    assertThrowsClass(InvalidArgumentException::class, fn () => new HttpRequest('GET', 'file:///etc/passwd'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => new HttpRequest('GET', 'ftp://exemplo.test/x'));
 });
 
 it('descricao para log nao leva query string nem cabecalhos', function (): void {

@@ -128,6 +128,31 @@ final class LocalDisk implements Disk, LocalPaths
         return true;
     }
 
+    /**
+     * Caminhos relativos dos arquivos sob $prefix ("" = tudo), para scripts de
+     * migracao. Pula a pasta de passagem do upload e arquivos ocultos.
+     *
+     * @return \Generator<string>
+     */
+    public function files(string $prefix = ''): \Generator
+    {
+        $folder = $prefix === '' ? $this->root : $this->absolutePath($prefix);
+
+        if (!is_dir($folder)) {
+            return;
+        }
+
+        $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($entries as $entry) {
+            $relative = substr($entry->getPathname(), strlen($this->root) + 1);
+
+            if ($entry->isFile() && !str_starts_with($relative, '.') && !str_contains($relative, '/.')) {
+                yield $relative;
+            }
+        }
+    }
+
     public function download(string $path): ?string
     {
         $file = $this->absolutePath($path);
