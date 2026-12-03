@@ -142,7 +142,7 @@ it('schedule.php do projeto carrega e tem as tarefas do core', function (): void
     (require dirname(__DIR__, 2) . '/schedule.php')($schedule);
     $names = array_map(fn ($task) => $task->name(), $schedule->tasks());
 
-    foreach (['cache:prune', 'queue:prune-failed', 'uploads:stale'] as $expected) {
+    foreach (['cache:prune', 'queue:prune-failed', 'jwt:prune', 'uploads:stale'] as $expected) {
         assertTrue(in_array($expected, $names, true), $expected);
     }
 });

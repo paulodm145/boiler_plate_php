@@ -163,7 +163,7 @@ return function (Schedule $schedule): void {
 - `php scripts/schedule-list.php` mostra as tarefas e a próxima execução de cada uma.
 - No Docker de dev, o serviço `scheduler` roda `scripts/schedule-work.php`, que chama o `schedule-run.php` a cada minuto.
 
-Tarefas do core: `cache:prune` (de hora em hora), `queue:prune-failed` (falhos com mais de 30 dias, às 3h10) e `uploads:stale` (uploads interrompidos, a cada 15 minutos).
+Tarefas do core: `cache:prune` (de hora em hora), `queue:prune-failed` (falhos com mais de 30 dias, às 3h10), `jwt:prune` (refresh tokens e denylist do JWT vencidos, às 3h20) e `uploads:stale` (uploads interrompidos, a cada 15 minutos).
 
 ## Supervisor
 
