@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Core\QueryBuilder;
 use App\Models\RefreshToken;
 
 /**
@@ -21,6 +20,8 @@ class RefreshTokenRepository extends Repository
     private const COLUMNS = ['id', 'user_id', 'family_id', 'token_version', 'expires_at', 'revoked_at', 'replaced_by_id'];
     private const USER_AGENT_MAX = 255;
 
+    protected string $model = RefreshToken::class;
+
     public function create(
         int $userId,
         string $tokenHash,
@@ -31,7 +32,7 @@ class RefreshTokenRepository extends Repository
         ?string $userAgent = null,
         ?string $ipAddress = null,
     ): int {
-        return (int) $this->tokens()->create([
+        return (int) $this->query()->create([
             'user_id' => $userId,
             'token_hash' => $tokenHash,
             'family_id' => $familyId,
@@ -46,7 +47,7 @@ class RefreshTokenRepository extends Repository
 
     public function findByHash(string $tokenHash): ?array
     {
-        return $this->tokens()->select(...self::COLUMNS)->where('token_hash', $tokenHash)->first()?->toArray();
+        return $this->query()->select(...self::COLUMNS)->where('token_hash', $tokenHash)->first()?->toArray();
     }
 
     /**
@@ -56,7 +57,7 @@ class RefreshTokenRepository extends Repository
      */
     public function findByHashForUpdate(string $tokenHash): ?array
     {
-        return $this->tokens()
+        return $this->query()
             ->select(...self::COLUMNS)
             ->where('token_hash', $tokenHash)
             ->lockForUpdate()
@@ -66,7 +67,7 @@ class RefreshTokenRepository extends Repository
     /** Marca o token como usado na rotacao; false se ja estava revogado. */
     public function markRotated(int $id, int $replacedById, int $now): bool
     {
-        return $this->tokens()->where('id', $id)->whereNull('revoked_at')->update([
+        return $this->query()->where('id', $id)->whereNull('revoked_at')->update([
             'revoked_at' => self::utc($now),
             'replaced_by_id' => $replacedById,
             'updated_at' => self::utc($now),
@@ -76,13 +77,13 @@ class RefreshTokenRepository extends Repository
     /** Revoga todos os tokens ainda ativos da familia; devolve quantos. */
     public function revokeFamily(string $familyId, int $now): int
     {
-        return $this->tokens()->where('family_id', $familyId)->whereNull('revoked_at')->update(self::revoked($now));
+        return $this->query()->where('family_id', $familyId)->whereNull('revoked_at')->update(self::revoked($now));
     }
 
     /** Revoga todos os tokens ativos do usuario (logout geral, troca de senha). */
     public function revokeAllForUser(int $userId, int $now): int
     {
-        return $this->tokens()->where('user_id', $userId)->whereNull('revoked_at')->update(self::revoked($now));
+        return $this->query()->where('user_id', $userId)->whereNull('revoked_at')->update(self::revoked($now));
     }
 
     /**
@@ -91,7 +92,7 @@ class RefreshTokenRepository extends Repository
      */
     public function pruneExpired(int $now): int
     {
-        return $this->tokens()->where('expires_at', '<', self::utc($now))->delete();
+        return $this->query()->where('expires_at', '<', self::utc($now))->delete();
     }
 
     /** expires_at da linha como timestamp Unix (a coluna esta em UTC). */
@@ -100,10 +101,6 @@ class RefreshTokenRepository extends Repository
         return (int) strtotime($row['expires_at'] . ' UTC');
     }
 
-    private function tokens(): QueryBuilder
-    {
-        return RefreshToken::query($this->database);
-    }
 
     private static function revoked(int $now): array
     {

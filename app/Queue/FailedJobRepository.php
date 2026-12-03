@@ -65,7 +65,7 @@ final class FailedJobRepository
 
     private function failedJobs(): QueryBuilder
     {
-        return FailedJob::query($this->database);
+        return FailedJob::on($this->database);
     }
 
     /**

@@ -39,6 +39,10 @@ function it(string $name, callable $body): void
         echo "  \033[31m✗\033[0m {$name}\n";
         echo "      " . $error->getMessage() . "\n";
         echo "      " . $error->getFile() . ':' . $error->getLine() . "\n";
+    } finally {
+        // Fixtures forcam a conexao dos models (Model::setConnection); sem isto ela
+        // vazaria para o teste seguinte e passaria por cima do $connection do model.
+        \App\Core\Model::forgetConnection();
     }
 }
 

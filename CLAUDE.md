@@ -70,7 +70,7 @@ Hand-rolled MVC, zero third-party runtime dependencies, zero build step — deli
 - `App\Validation` — `Validator`, `ErrorBag`, `ValidationException` (usable outside HTTP too).
 - `App\Mail` — `Mailable`, `Mailer`, `Message`, transports (`SmtpTransport`, `LogTransport`, `ArrayTransport`) and `SmtpConfig`. See "E-mail".
 - `App\Storage` — `Disk`/`LocalDisk`, `StoragePath`, `StoredFile`, `MimeTypes`; plus `App\Services\Storage\UploadService` and `App\Http\FileResponse`. See "Files".
-- `App\Repositories` — thin query wrappers around `App\Database\Database` (a PDO wrapper over MySQL or PostgreSQL: `fetch`/`fetchAll`/`execute`). Repositories return plain arrays and go through the table's `Model` (see "Models and queries" below): simple CRUD with the `QueryBuilder`, complex queries as plain SQL. Each repository extends `App\Repositories\Repository`, whose constructor takes `Database|string|null` (a `Database` instance or a connection name) so tests can inject an isolated connection.
+- `App\Repositories` — thin query wrappers around `App\Database\Database` (a PDO wrapper over MySQL or PostgreSQL: `fetch`/`fetchAll`/`execute`). Repositories return plain arrays and go through the table's `Model` (see "Models and queries" below): simple CRUD with the `QueryBuilder`, complex queries as plain SQL. Each repository extends `App\Repositories\Repository` and names its table's model (`protected string $model = User::class;`); the connection is the model's. The constructor takes `Database|string|null` (a `Database` instance or a connection name) as a one-off override, so tests can inject an isolated connection.
 - `App\Core` — the framework-shaped pieces: `Router` (with a middleware pipeline, see below), `Auth`, `Csrf`, `Env`/`EnvWriter` (hand-rolled `.env` parser/writer), `Config` (`config/*.php` reader), `Container` (DI), `View` (plain `require` of a PHP template, no template engine), `Migrator`, `InstallState`, `Requirements`, `Logger`/`ErrorHandler` (see Errors & logging), `ErrorPage` (HTML or JSON depending on the request), `Icon`. Generic utilities don't belong here — they go to `App\Helpers`.
 - `App\Core\Model` + `QueryBuilder` + `Relations\*` (`HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`) — a small active-record layer for **simple** queries; one model per table in `App\Models`. Rules in "Models and queries" below.
 - `App\Http` — pieces that know about the HTTP request but not about business rules: `SecurityHeaders`, `FormRequest`, `ValidationResponder`, `Form`, `Flash`, `JsonResponse`, `ListQuery`.
@@ -124,17 +124,16 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Every table has its model** in `app/Models/<Singular>.php` (`$table`, `$fillable`, `$uuidColumn` for a public uuid, `$timestamps = false` unless the table has both `created_at` and `updated_at`, `$primaryKey` + `protected bool $incrementing = false` for a key that comes from code). A new migration that creates a table ships with its model in the same commit. Exceptions: `cache` and `jobs`, whose SQL is backend-specific and lives entirely in their adapters (`App\Cache`, `App\Queue`).
 
-- **Simple CRUD goes through the QueryBuilder**, always with the repository's connection, so tests and named connections keep working:
+- **The connection belongs to the model**, as in Laravel: `protected ?string $connection = 'analytics';` in the model, nowhere else. `User::query()` uses it; `User::on($database|'name')` overrides it for one query (tests, two sessions at once).
+- **Simple CRUD goes through the QueryBuilder.** A repository declares `protected string $model = User::class;` and calls `$this->query()` (= `User::on($this->database)`: the model's connection, or the one injected in the repository's constructor):
 
   ```php
-  private function users(): QueryBuilder { return User::query($this->database); }
-
-  $this->users()->select('id', 'uuid', 'name')->where('uuid', $uuid)->first()?->toArray();   // one row, as array
-  $this->users()->select('uuid', 'name')->orderBy('name')->toArray();                         // list of arrays
-  $this->users()->create([...]);                                                              // INSERT (timestamps + uuid filled in)
-  $this->users()->where('id', $id)->update([...]);                                            // returns rows changed
-  $this->users()->where('id', $id)->increment('token_version', 1, ['updated_at' => $now]);    // atomic col = col + 1
-  $this->users()->where('id', $id)->delete();
+  $this->query()->select('id', 'uuid', 'name')->where('uuid', $uuid)->first()?->toArray();   // one row, as array
+  $this->query()->select('uuid', 'name')->orderBy('name')->toArray();                         // list of arrays
+  $this->query()->create([...]);                                                              // INSERT (timestamps + uuid filled in)
+  $this->query()->where('id', $id)->update([...]);                                            // returns rows changed
+  $this->query()->where('id', $id)->increment('token_version', 1, ['updated_at' => $now]);    // atomic col = col + 1
+  $this->query()->where('id', $id)->delete();
   $query->paginate($list, 'id ASC')->map(fn (User $u) => $u->toArray());
   ```
 
@@ -196,7 +195,7 @@ Supports **MySQL and PostgreSQL** (Postgres 13+ — migration 003 uses `gen_rand
 
 - `config/database.php` (denied to the web by `config/.htaccess` and the root `.htaccess`) declares the connections. The main one always reads `DB_*` (what the installer writes) and `DB_CONNECTION=mysql|pgsql` picks the driver (`DB_SCHEMA` sets the Postgres schema, default `public`; extra connections use `<ALIAS>_DB_SCHEMA`); extra ones use their own `<ALIAS>_DB_*` prefix (copy the commented block).
 - `Database::connection('alias')` returns a cached instance; `Database::shared()` is the default one; `setConnection()`/`reset()`/`useConfig()` are for tests/installer. On an instance: `pdo()` (raw PDO, formerly `connection()`), `driver()`, `dialect()`.
-- Repositories extend `App\Repositories\Repository` (`protected ?string $connection`, or pass a `Database|string|null` to the constructor). Models declare `protected ?string $connection` (`Model::setConnection()`/`forgetConnection()` in tests). Validator rules accept a connection: `unique:alias.table,column`, `exists:alias.table,column`; both are case-insensitive on both databases. `$connection` in a Model/Repository subclass MUST be declared exactly `protected ?string $connection = 'alias';` (typed like the base — PHP property types are invariant; an untyped or `string` redeclaration is a fatal error).
+- Repositories extend `App\Repositories\Repository` and take the connection of their `$model` (or a `Database|string|null` passed to the constructor). Models declare `protected ?string $connection` (`Model::setConnection()`/`forgetConnection()` in tests). Validator rules accept a connection: `unique:alias.table,column`, `exists:alias.table,column`; both are case-insensitive on both databases. `$connection` in a Model subclass MUST be declared exactly `protected ?string $connection = 'alias';` (typed like the base — PHP property types are invariant; an untyped or `string` redeclaration is a fatal error).
 - Dialect (`$db->dialect()`): `upsert`, `utcNow`, `like`, `quoteIdentifier`, `lowerEquals`, `listTables`, `dropTable`. Use it instead of hand-written vendor SQL.
 - Migrations: `NNN_x.sql` when the SQL is common, or `NNN_x.mysql.sql` + `NNN_x.pgsql.sql` when it differs. The Migrator picks by driver and always registers the **logical name** `NNN_x.sql`, so existing MySQL installs see nothing pending.
 - Dev: `docker compose --profile pgsql up -d` starts `pgsql` (postgres:16, user/password `user`/`password`). In the installer choose PostgreSQL with host `pgsql`, port `5432` (host port `5434` from outside Docker).
