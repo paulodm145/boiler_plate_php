@@ -4,12 +4,12 @@ namespace App\Lock;
 
 use App\Core\Config;
 use App\Database\Database;
+use App\Redis\RedisConnection;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * Escolhe e guarda o LockProvider pelo config('lock.driver'): `database`
- * (Postgres ou MySQL, pelo driver da conexao) ou, no futuro, `redis`.
+ * (Postgres ou MySQL, pelo driver da conexao) ou `redis`.
  */
 final class LockManager
 {
@@ -33,11 +33,11 @@ final class LockManager
     private function create(string $driver): LockProvider
     {
         if ($driver === 'redis') {
-            throw new RuntimeException('Driver redis ainda nao implementado para lock.');
+            return new RedisLockProvider(RedisConnection::for('lock'));
         }
 
         if ($driver !== 'database') {
-            throw new InvalidArgumentException('Driver de lock desconhecido: "' . $driver . '" (use database).');
+            throw new InvalidArgumentException('Driver de lock desconhecido: "' . $driver . '" (use database ou redis).');
         }
 
         $database = $this->database ?? Database::shared();

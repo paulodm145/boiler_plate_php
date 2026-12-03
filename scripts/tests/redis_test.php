@@ -101,3 +101,43 @@ it('Redis: cache e fila usam bancos logicos diferentes', function (): void {
 it('Redis: uso desconhecido da erro claro', function (): void {
     assertThrows(fn () => RedisConnection::for('sessao'));
 });
+
+lockProviderContract('Lock (redis)', fn () => new App\Lock\RedisLockProvider(testRedisConnection(false)));
+
+it('Redis: o TTL vence e libera o lock de um processo que morreu', function (): void {
+    $dead = new App\Lock\RedisLockProvider(testRedisConnection());
+    $other = new App\Lock\RedisLockProvider(testRedisConnection(false));
+
+    assertTrue(is_string($dead->acquire('ttl-curto', 1)));
+    assertSame(null, $other->acquire('ttl-curto', 30));
+    usleep(1_200_000);
+    assertTrue(is_string($other->acquire('ttl-curto', 30)), 'livre depois do TTL');
+});
+
+it('Redis: release depois do TTL nao apaga o lock de quem pegou depois', function (): void {
+    $slow = new App\Lock\RedisLockProvider(testRedisConnection());
+    $other = new App\Lock\RedisLockProvider(testRedisConnection(false));
+
+    $token = $slow->acquire('ttl-reuso', 1);
+    usleep(1_200_000);
+    $otherToken = $other->acquire('ttl-reuso', 30);
+
+    assertFalse($slow->release('ttl-reuso', $token), 'o lock ja e do outro');
+    assertSame(null, $slow->acquire('ttl-reuso', 30), 'continua com o outro');
+    assertTrue($other->release('ttl-reuso', $otherToken));
+});
+
+it('Redis: LockManager cria o RedisLockProvider com LOCK_DRIVER=redis', function (): void {
+    try {
+        Config::set('lock.driver', 'redis');
+        Config::set('redis.host', getenv('TEST_REDIS_HOST') ?: '127.0.0.1');
+        Config::set('redis.databases.lock', (int) (getenv('TEST_REDIS_DB') ?: 15));
+        RedisConnection::forgetAll();
+
+        assertSame(App\Lock\RedisLockProvider::class, get_class((new App\Lock\LockManager())->provider()));
+    } finally {
+        RedisConnection::forgetAll();
+        Config::reset('redis');
+        Config::reset('lock');
+    }
+});
