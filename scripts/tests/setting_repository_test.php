@@ -6,6 +6,13 @@ use App\Database\Database;
 use App\Repositories\Repository;
 use App\Repositories\SettingRepository;
 
+
+final class SettingOnConnectionT extends \App\Core\Model
+{
+    protected $table = 'settings';
+    protected ?string $connection = 't';
+}
+
 echo "\nSettingRepository\n";
 
 function settingsFixture(): Database
@@ -123,13 +130,13 @@ it('repositorio aceita o nome da conexao', function (): void {
     }
 });
 
-it('repositorio usa a conexao declarada na propriedade', function (): void {
+it('repositorio usa a conexao declarada no $connection do model', function (): void {
     $database = settingsFixture();
     Database::setConnection('t', $database);
 
     try {
         $repository = new class extends Repository {
-            protected ?string $connection = 't';
+            protected string $model = SettingOnConnectionT::class;
 
             public function database(): Database
             {

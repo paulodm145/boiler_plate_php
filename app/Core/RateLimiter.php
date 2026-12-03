@@ -77,7 +77,7 @@ class RateLimiter
 
     private static function limits(): QueryBuilder
     {
-        return RateLimit::query(self::connection());
+        return RateLimit::on(self::connection());
     }
 
     // Upsert atomico de hit() (SQL puro: CASE dentro do ON CONFLICT/ON DUPLICATE KEY,

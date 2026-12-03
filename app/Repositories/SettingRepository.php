@@ -12,6 +12,8 @@ use App\Models\Setting;
  */
 class SettingRepository extends Repository
 {
+    protected string $model = Setting::class;
+
     private $defaults = [
         'site_name' => 'App Boilerplate',
         'site_description' => 'Boilerplate de PHP puro (MVC hand-rolled, sem framework).',
@@ -27,7 +29,7 @@ class SettingRepository extends Repository
     public function all(): array
     {
         $settings = $this->defaults;
-        $rows = Setting::query($this->database)->select('setting_key', 'setting_value')->toArray();
+        $rows = $this->query()->select('setting_key', 'setting_value')->toArray();
 
         foreach ($rows as $row) {
             if (array_key_exists($row['setting_key'], $settings)) {

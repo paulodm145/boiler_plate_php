@@ -2,11 +2,12 @@
 
 namespace App\Repositories;
 
-use App\Core\QueryBuilder;
 use App\Models\PasswordReset;
 
 class PasswordResetRepository extends Repository
 {
+    protected string $model = PasswordReset::class;
+
     // Um pedido por e-mail: o novo substitui o anterior (upsert, SQL do dialect).
     public function create(string $email, string $tokenHash, int $expiresInMinutes): void
     {
@@ -25,7 +26,7 @@ class PasswordResetRepository extends Repository
 
     public function findByToken(string $rawToken): ?array
     {
-        return $this->resets()
+        return $this->query()
             ->select('email', 'token_hash', 'expires_at')
             ->where('token_hash', hash('sha256', $rawToken))
             ->whereRaw('expires_at >= ' . $this->database->dialect()->utcNow())
@@ -34,11 +35,7 @@ class PasswordResetRepository extends Repository
 
     public function deleteByToken(string $rawToken): void
     {
-        $this->resets()->where('token_hash', hash('sha256', $rawToken))->delete();
+        $this->query()->where('token_hash', hash('sha256', $rawToken))->delete();
     }
 
-    private function resets(): QueryBuilder
-    {
-        return PasswordReset::query($this->database);
-    }
 }

@@ -83,13 +83,23 @@ abstract class Model
         return $model;
     }
 
-    /**
-     * Repositorios passam a propria conexao ($this->database), para os testes
-     * e as conexoes com nome continuarem valendo: User::query($this->database).
-     */
-    public static function query(?Database $database = null): QueryBuilder
+    /** Consulta na conexao do model ($connection; null = a default). */
+    public static function query(): QueryBuilder
     {
-        return new QueryBuilder(static::class, $database);
+        return new QueryBuilder(static::class);
+    }
+
+    /**
+     * Consulta numa conexao escolhida na hora, como o on() do Laravel: uma
+     * Database (testes, duas sessoes), o nome de uma conexao de
+     * config/database.php, ou null para a do proprio model.
+     */
+    public static function on(Database|string|null $connection): QueryBuilder
+    {
+        return new QueryBuilder(
+            static::class,
+            is_string($connection) ? Database::connection($connection) : $connection
+        );
     }
 
     /** @internal usado pelo QueryBuilder::create() */
