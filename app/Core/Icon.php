@@ -69,6 +69,11 @@ class Icon
         ],
     ];
 
+    public static function has(string $name): bool
+    {
+        return isset(self::$paths[$name]);
+    }
+
     public static function svg(string $name, array $attributes = []): string
     {
         if (!isset(self::$paths[$name])) {

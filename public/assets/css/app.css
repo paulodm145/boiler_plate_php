@@ -97,6 +97,7 @@ a:hover { color: var(--admin-primary-dark); }
 }
 .admin-nav-link .admin-nav-icon { width: 1.1rem; text-align: center; color: var(--admin-sidebar-muted); flex-shrink: 0; }
 .admin-nav-link span.admin-nav-label { flex: 1; display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.admin-nav-section { margin: .9rem .75rem .25rem; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--admin-sidebar-muted); }
 .admin-nav-link:hover { background: var(--admin-sidebar-surface); color: #fff; }
 .admin-nav-link:hover .admin-nav-icon { color: #fff; }
 .admin-nav-link.active { background: var(--admin-sidebar-active); color: #fff; }

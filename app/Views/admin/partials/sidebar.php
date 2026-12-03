@@ -1,25 +1,9 @@
 <?php
-
-$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-$currentPath = $currentPath === '/' ? '/' : rtrim($currentPath, '/');
-
-$isActive = function (string $prefix) use ($currentPath): bool {
-    if ($prefix === '/admin') {
-        return $currentPath === '/admin';
-    }
-
-    return strpos($currentPath, $prefix) === 0;
-};
-
-$navItems = [
-    ['href' => '/admin', 'icon' => 'gauge', 'label' => 'Painel', 'prefix' => '/admin'],
-    ['href' => '/admin/users', 'icon' => 'users', 'label' => 'Usuários', 'prefix' => '/admin/users'],
-    ['href' => '/admin/settings', 'icon' => 'gear', 'label' => 'Configurações', 'prefix' => '/admin/settings'],
-];
-
-if (!\App\Core\Middleware\RequireDevelopment::isProduction()) {
-    $navItems[] = ['href' => '/admin/design-system', 'icon' => 'palette', 'label' => 'Design system', 'prefix' => '/admin/design-system'];
-}
+/**
+ * Sidebar do admin. Os itens vem de app/menu.php (App\Http\Menu\Menu): para
+ * mudar o menu, mexa la, nao aqui.
+ */
+$menuBlocks = \App\Http\Menu\Menu::admin()->build((string) ($_SERVER['REQUEST_URI'] ?? '/'));
 ?>
 <div class="offcanvas-lg offcanvas-start admin-sidebar" tabindex="-1" id="adminSidebar" aria-labelledby="adminSidebarLabel">
     <div class="offcanvas-header d-lg-none">
@@ -29,21 +13,28 @@ if (!\App\Core\Middleware\RequireDevelopment::isProduction()) {
     <div class="offcanvas-body d-flex flex-column p-0">
         <a class="admin-brand d-none d-lg-flex" href="/admin">Admin</a>
         <nav class="admin-nav">
-            <?php foreach ($navItems as $navItem): ?>
-                <a class="admin-nav-link<?= $isActive($navItem['prefix']) ? ' active' : '' ?>" href="<?= $navItem['href'] ?>">
-                    <span class="admin-nav-label">
-                        <?= \App\Core\Icon::svg($navItem['icon'], ['class' => 'admin-nav-icon']) ?>
-                        <?= $navItem['label'] ?>
-                    </span>
-                    <?php if (!empty($navItem['badge'])): ?>
-                        <span class="badge bg-danger rounded-pill"><?= (int) $navItem['badge'] ?></span>
-                    <?php endif; ?>
-                </a>
+            <?php foreach ($menuBlocks as $menuBlock): ?>
+                <?php if ($menuBlock['title'] !== null): ?>
+                    <div class="admin-nav-section"><?= e($menuBlock['title']) ?></div>
+                <?php endif; ?>
+                <?php foreach ($menuBlock['items'] as $navItem): ?>
+                    <a class="admin-nav-link<?= $navItem['active'] ? ' active' : '' ?>" href="<?= e($navItem['href']) ?>"<?= $navItem['active'] ? ' aria-current="page"' : '' ?>>
+                        <span class="admin-nav-label">
+                            <?php if ($navItem['icon'] !== null): ?>
+                                <?= \App\Core\Icon::svg($navItem['icon'], ['class' => 'admin-nav-icon']) ?>
+                            <?php endif; ?>
+                            <?= e($navItem['label']) ?>
+                        </span>
+                        <?php if ($navItem['badge'] !== null): ?>
+                            <span class="badge bg-danger rounded-pill"><?= (int) $navItem['badge'] ?></span>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
             <?php endforeach; ?>
         </nav>
         <div class="admin-sidebar-footer">
             <?php if (($user['email'] ?? '') !== ''): ?>
-                <div class="admin-sidebar-user"><?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') ?></div>
+                <div class="admin-sidebar-user"><?= e($user['email']) ?></div>
             <?php endif; ?>
             <form method="post" action="/admin/logout">
                 <?= \App\Core\Csrf::field() ?>
