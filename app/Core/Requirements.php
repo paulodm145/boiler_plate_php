@@ -30,6 +30,7 @@ class Requirements
             // Informativas: valem para o PHP do CLI, que roda o worker (scripts/doctor.php confere la).
             $this->extension('pcntl', false, 'Necessario para o worker (CLI). Confira com php scripts/doctor.php.'),
             $this->extension('posix', false, 'Necessario para o worker (CLI). Confira com php scripts/doctor.php.'),
+            $this->extension('redis', false, 'So se CACHE_DRIVER, QUEUE_DRIVER ou LOCK_DRIVER for redis (extensao phpredis).'),
             $this->writable($this->rootPath, 'Raiz gravavel', 'Necessario para gravar o arquivo .env.', true),
             $this->writable($this->rootPath . '/storage/uploads', 'Pasta storage/uploads gravavel', 'Guarda anexos e uploads da aplicacao.', false),
         ];

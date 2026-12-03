@@ -14,15 +14,30 @@ declare(strict_types=1);
 use App\Core\Config;
 use App\Core\Doctor;
 use App\Database\Database;
+use App\Redis\RedisConnection;
 
 $rootPath = require __DIR__ . '/bootstrap.php';
 
 $checks = [Doctor::cliExtensions(get_loaded_extensions())];
-$checks[] = Doctor::drivers([
+$drivers = [
     'cache' => (string) Config::get('cache.driver', 'database'),
     'queue' => (string) Config::get('queue.driver', 'database'),
     'lock' => (string) Config::get('lock.driver', 'database'),
-]);
+];
+$redisError = null;
+
+if (extension_loaded('redis')) {
+    foreach (array_keys(array_filter($drivers, static fn (string $driver): bool => $driver === 'redis')) as $use) {
+        try {
+            RedisConnection::make($use)->client()->ping();
+        } catch (Throwable $error) {
+            $redisError = $error->getMessage();
+            break;
+        }
+    }
+}
+
+$checks[] = Doctor::drivers($drivers, extension_loaded('redis'), $redisError);
 $checks[] = Doctor::writable($rootPath . '/storage/logs', 'storage/logs');
 $checks[] = Doctor::writable($rootPath . '/storage/uploads', 'storage/uploads');
 $checks[] = Doctor::filesystems((string) Config::get('filesystems.default', 'local'), (array) Config::get('filesystems.disks', []), get_loaded_extensions());

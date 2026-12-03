@@ -46,10 +46,28 @@ it('pasta de logs precisa ser gravavel pelo usuario do worker', function (): voi
     assertFalse(Doctor::writable($dir . '/nao-existe', 'storage/logs')['ok']);
 });
 
-it('drivers redis configurados reprovam enquanto nao estao implementados', function (): void {
-    assertTrue(Doctor::drivers(['cache' => 'database', 'queue' => 'database', 'lock' => 'database'])['ok']);
+it('drivers: banco sempre ok; redis exige a extensao e o PING', function (): void {
+    $database = ['cache' => 'database', 'queue' => 'database', 'lock' => 'database'];
+    assertTrue(Doctor::drivers($database, false)['ok'], 'sem redis nao precisa da extensao');
 
-    $check = Doctor::drivers(['cache' => 'redis', 'queue' => 'database', 'lock' => 'database']);
+    $redis = ['cache' => 'redis', 'queue' => 'redis', 'lock' => 'database'];
+    $check = Doctor::drivers($redis, true);
+    assertTrue($check['ok']);
+    assertContains('cache e queue no Redis', $check['detail']);
+
+    $check = Doctor::drivers($redis, false);
     assertFalse($check['ok']);
+    assertContains('phpredis', $check['detail']);
+
+    $check = Doctor::drivers($redis, true, 'Connection refused');
+    assertFalse($check['ok']);
+    assertContains('Connection refused', $check['detail']);
     assertContains('CACHE_DRIVER', $check['detail']);
+});
+
+it('drivers: valor desconhecido reprova dizendo a variavel', function (): void {
+    $check = Doctor::drivers(['cache' => 'memcached', 'queue' => 'database', 'lock' => 'database'], true);
+
+    assertFalse($check['ok']);
+    assertContains('CACHE_DRIVER=memcached', $check['detail']);
 });

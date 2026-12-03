@@ -33,7 +33,7 @@ Sem Composer, sem framework, sem build step. O alvo de produção é um servidor
 | Banco de dados | MySQL/MariaDB via PDO, migrations numeradas em SQL puro |
 | Front-end | Bootstrap 5 + Font Awesome (CDN), JS vanilla |
 | Deploy | cópia dos arquivos + `php scripts/migrate.php` + `php scripts/queue-restart.php` |
-| Fila, cache, agendador | no próprio banco (Postgres ou MySQL), worker em CLI e uma linha no cron |
+| Fila, cache, agendador | no próprio banco (Postgres ou MySQL) ou no Redis (cache, fila e locks), worker em CLI e uma linha no cron |
 | Arquivos | disco local, S3 (ou compatível) ou Google Drive, sem SDK |
 | Dev local | Docker Compose (PHP + Apache + MySQL) |
 

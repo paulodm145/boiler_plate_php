@@ -274,6 +274,54 @@ function runMigrationFixture(Database $db, string $logicalName): void
     }
 }
 
+/** true se ha ext-redis e um Redis em TEST_REDIS_HOST (padrao 127.0.0.1:6379) respondendo. */
+function redisTestAvailable(): bool
+{
+    static $available = null;
+
+    if ($available === null) {
+        $available = false;
+
+        if (extension_loaded('redis')) {
+            try {
+                $available = testRedisClient() instanceof Redis;
+            } catch (Throwable $exception) {
+                $available = false;
+            }
+        }
+    }
+
+    return $available;
+}
+
+/**
+ * Cliente Redis no banco logico de teste (TEST_REDIS_DB, padrao 15), vazio.
+ * Cada chamada abre uma conexao nova (dois processos nos testes de concorrencia).
+ */
+function testRedisClient(bool $flush = true): Redis
+{
+    $redis = new Redis();
+    $redis->connect(getenv('TEST_REDIS_HOST') ?: '127.0.0.1', (int) (getenv('TEST_REDIS_PORT') ?: 6379), 1.0);
+
+    if ((getenv('TEST_REDIS_PASSWORD') ?: '') !== '') {
+        $redis->auth((string) getenv('TEST_REDIS_PASSWORD'));
+    }
+
+    $redis->select((int) (getenv('TEST_REDIS_DB') ?: 15));
+
+    if ($flush) {
+        $redis->flushDB();
+    }
+
+    return $redis;
+}
+
+/** RedisConnection de teste com prefixo proprio. */
+function testRedisConnection(bool $flush = true): App\Redis\RedisConnection
+{
+    return new App\Redis\RedisConnection(testRedisClient($flush), 'test:');
+}
+
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/config_test.php';
 require_once __DIR__ . '/tests/env_usage_test.php';
@@ -350,6 +398,7 @@ require_once __DIR__ . '/tests/jwt_repositories_test.php';
 require_once __DIR__ . '/tests/api_token_service_test.php';
 require_once __DIR__ . '/tests/api_auth_test.php';
 require_once __DIR__ . '/tests/jwt_key_generator_test.php';
+require_once __DIR__ . '/tests/redis_test.php';
 
 foreach ($GLOBALS['test_temp_dirs'] as $dir) {
     removeDir($dir);

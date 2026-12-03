@@ -92,6 +92,21 @@ services:
       - prb_admin_php
 
   # Opcional: docker compose --profile pgsql up -d
+  # Redis opcional para cache, fila e locks: docker compose --profile redis up -d
+  # e, no .env, CACHE_DRIVER/QUEUE_DRIVER/LOCK_DRIVER=redis com REDIS_HOST=redis.
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    container_name: prb_admin_php_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6381:6379"
+    volumes:
+      - prb_admin_php_redis_data:/data
+    networks:
+      - prb_admin_php
+
   pgsql:
     image: postgres:16
     profiles: ["pgsql"]
@@ -132,6 +147,8 @@ services:
       - prb_admin_php
 
 volumes:
+  prb_admin_php_redis_data:
+    name: prb_admin_php_redis_data
   prb_admin_php_mysql_data:
     name: prb_admin_php_mysql_data
   prb_admin_php_pgsql_data:

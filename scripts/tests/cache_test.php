@@ -139,18 +139,18 @@ it('CACHE_PREFIX vai na chave gravada', function () use ($makeCacheStore): void 
     }
 });
 
-it('CacheManager escolhe o store pelo driver e recusa redis por enquanto', function (): void {
+it('CacheManager escolhe o store pelo driver do banco e recusa driver desconhecido', function (): void {
     $db = testConnection();
     $expected = $db->driver() === 'pgsql' ? PostgresCacheStore::class : MySqlCacheStore::class;
     assertSame($expected, get_class((new CacheManager($db))->store()));
 
     try {
-        Config::set('cache.driver', 'redis');
+        Config::set('cache.driver', 'memcached');
         try {
             (new CacheManager($db))->store();
             throw new RuntimeException('deveria ter lancado');
-        } catch (RuntimeException $exception) {
-            assertContains('redis ainda nao implementado', $exception->getMessage());
+        } catch (InvalidArgumentException $exception) {
+            assertContains('memcached', $exception->getMessage());
         }
     } finally {
         Config::reset('cache');

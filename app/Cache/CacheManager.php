@@ -4,10 +4,10 @@ namespace App\Cache;
 
 use App\Core\Config;
 use App\Database\Database;
+use App\Redis\RedisConnection;
 use InvalidArgumentException;
-use RuntimeException;
 
-/** Escolhe e guarda o CacheStore pelo config('cache.driver'): `database` ou, no futuro, `redis`. */
+/** Escolhe e guarda o CacheStore pelo config('cache.driver'): `database` (tabela cache) ou `redis`. */
 final class CacheManager
 {
     private ?CacheStore $store = null;
@@ -30,11 +30,11 @@ final class CacheManager
     private function create(string $driver): CacheStore
     {
         if ($driver === 'redis') {
-            throw new RuntimeException('Driver redis ainda nao implementado para cache.');
+            return new RedisCacheStore(RedisConnection::for('cache'));
         }
 
         if ($driver !== 'database') {
-            throw new InvalidArgumentException('Driver de cache desconhecido: "' . $driver . '" (use database).');
+            throw new InvalidArgumentException('Driver de cache desconhecido: "' . $driver . '" (use database ou redis).');
         }
 
         $database = $this->database ?? Database::shared();

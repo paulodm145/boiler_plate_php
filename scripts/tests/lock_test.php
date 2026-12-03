@@ -28,18 +28,6 @@ it('LockManager escolhe o provider pelo driver do banco', function (): void {
     assertSame($expected, get_class($provider));
 });
 
-it('LOCK_DRIVER=redis ainda nao implementado da erro claro', function (): void {
-    try {
-        Config::set('lock.driver', 'redis');
-        (new LockManager(testConnection()))->provider();
-        throw new RuntimeException('deveria ter lancado');
-    } catch (RuntimeException $exception) {
-        assertContains('redis ainda nao implementado', $exception->getMessage());
-    } finally {
-        Config::reset('lock');
-    }
-});
-
 it('driver de lock desconhecido da erro com o valor', function (): void {
     try {
         Config::set('lock.driver', 'memcached');

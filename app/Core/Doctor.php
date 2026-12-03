@@ -77,14 +77,48 @@ final class Doctor
             : $path . ' nao existe ou nao e gravavel por este usuario; rode o doctor com o usuario do worker.');
     }
 
-    /** @param array<string, string> $drivers recurso => driver configurado */
-    public static function drivers(array $drivers): array
+    /**
+     * @param array<string, string> $drivers recurso (cache, queue, lock) => driver configurado
+     * @param bool $redisLoaded extensao phpredis carregada
+     * @param string|null $redisError erro do PING no Redis (null = respondeu ou nao foi testado)
+     */
+    public static function drivers(array $drivers, bool $redisLoaded, ?string $redisError = null): array
     {
-        $redis = array_keys(array_filter($drivers, static fn (string $driver): bool => $driver !== 'database'));
+        $label = 'Drivers de cache, fila e lock';
+        $unknown = array_filter($drivers, static fn (string $driver): bool => !in_array($driver, ['database', 'redis'], true));
 
-        return self::result('Drivers de cache, fila e lock', $redis === [], $redis === []
-            ? 'Todos no banco.'
-            : 'Ainda nao implementado: ' . implode(', ', array_map(static fn (string $name): string => strtoupper($name) . '_DRIVER=' . $drivers[$name], $redis)) . '. Use database.');
+        if ($unknown !== []) {
+            return self::result($label, false, 'Valor desconhecido: ' . self::envList($unknown) . '. Use database ou redis.');
+        }
+
+        $redis = array_filter($drivers, static fn (string $driver): bool => $driver === 'redis');
+
+        if ($redis === []) {
+            return self::result($label, true, 'Todos no banco.');
+        }
+
+        if (!$redisLoaded) {
+            return self::result($label, false, self::envList($redis) . ' precisa da extensao phpredis (redis) no PHP.');
+        }
+
+        if ($redisError !== null) {
+            return self::result($label, false, self::envList($redis) . ', mas o Redis nao respondeu: ' . $redisError);
+        }
+
+        $names = array_keys($redis);
+        $list = count($names) === 1 ? $names[0] : implode(', ', array_slice($names, 0, -1)) . ' e ' . end($names);
+
+        return self::result($label, true, $list . ' no Redis (respondeu ao PING)' . (count($redis) < count($drivers) ? '; o resto no banco.' : '.'));
+    }
+
+    /** @param array<string, string> $drivers */
+    private static function envList(array $drivers): string
+    {
+        return implode(', ', array_map(
+            static fn (string $name, string $driver): string => strtoupper($name) . '_DRIVER=' . $driver,
+            array_keys($drivers),
+            $drivers
+        ));
     }
 
     /**
