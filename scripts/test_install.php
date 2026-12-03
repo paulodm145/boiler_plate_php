@@ -108,6 +108,52 @@ function assertThrows(callable $body, string $message = ''): void
     );
 }
 
+/** Sobe (uma vez) php -S com scripts/tests/fixtures/http_server.php para os testes do CurlTransport. */
+function curlTestServerUrl(string $path): string
+{
+    static $port = null;
+
+    if ($port === null) {
+        $port = 18000 + random_int(0, 999);
+        $command = sprintf('php -S 127.0.0.1:%d %s > /dev/null 2>&1 & echo $!', $port, escapeshellarg(__DIR__ . '/tests/fixtures/http_server.php'));
+        $pid = (int) shell_exec($command);
+        register_shutdown_function(static fn () => $pid > 0 && posix_kill($pid, 15));
+
+        for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $port) === false; $i++) {
+            usleep(100000);
+        }
+    }
+
+    return 'http://127.0.0.1:' . $port . $path;
+}
+
+function curlTestServerAvailable(): bool
+{
+    if (!function_exists('curl_init') || !function_exists('shell_exec') || !function_exists('posix_kill')) {
+        return false;
+    }
+
+    $parts = parse_url(curlTestServerUrl('/'));
+
+    return @fsockopen('127.0.0.1', (int) $parts['port']) !== false;
+}
+
+/** Endpoint S3 compativel para os testes (MinIO no compose, moto_server local), ou null se nao responde. */
+function s3TestEndpoint(): ?string
+{
+    static $endpoint = false;
+
+    if ($endpoint === false) {
+        $configured = rtrim((string) getenv('TEST_S3_ENDPOINT'), '/');
+        $parts = $configured === '' ? false : parse_url($configured);
+        $reachable = is_array($parts) && isset($parts['host'])
+            && @fsockopen($parts['host'], (int) ($parts['port'] ?? (($parts['scheme'] ?? '') === 'https' ? 443 : 80)), $errno, $errstr, 1) !== false;
+        $endpoint = $reachable ? $configured : null;
+    }
+
+    return $endpoint;
+}
+
 function tempDir(): string
 {
     $path = sys_get_temp_dir() . '/prb_admin_php_test_' . bin2hex(random_bytes(6));
@@ -317,6 +363,12 @@ require_once __DIR__ . '/tests/admin_password_reset_test.php';
 require_once __DIR__ . '/tests/password_reset_service_test.php';
 require_once __DIR__ . '/tests/settings_service_test.php';
 require_once __DIR__ . '/tests/uploaded_files_test.php';
+require_once __DIR__ . '/tests/http_client_test.php';
+require_once __DIR__ . '/tests/contracts/disk_contract.php';
+require_once __DIR__ . '/tests/storage_manager_test.php';
+require_once __DIR__ . '/tests/s3_test.php';
+require_once __DIR__ . '/tests/google_drive_test.php';
+require_once __DIR__ . '/tests/storage_transfer_test.php';
 require_once __DIR__ . '/tests/storage_test.php';
 require_once __DIR__ . '/tests/file_response_test.php';
 require_once __DIR__ . '/tests/csv_export_test.php';

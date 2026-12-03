@@ -3,17 +3,26 @@
 namespace App\Storage;
 
 /**
- * Onde um arquivo guardado mora. Caminhos relativos, gravados na linha junto
- * com o nome do disco. Falha inesperada (disco cheio, sem permissao) e excecao.
- * Hoje so ha LocalDisk; um disco remoto implementa a mesma interface.
+ * Onde um arquivo guardado mora: disco local, S3 ou Google Drive (ADR 0002).
+ * Caminhos relativos, gravados na linha junto com o nome do disco; todo
+ * Adapter recusa caminho inseguro (StoragePath::assertSafe). Arquivo que nao
+ * existe nao e excecao; falha inesperada (disco cheio, rede, credencial) e
+ * StorageException ou outra RuntimeException.
+ *
+ * O que so alguns discos sabem fazer fica em interfaces separadas:
+ * LocalPaths (caminho no servidor) e TemporaryUrls (link assinado).
  */
 interface Disk
 {
-    /** Nome gravado na linha ("local"). */
+    /** Nome do disco na config ("local", "s3"...), gravado na linha. */
     public function name(): string;
 
-    /** Copia o arquivo local $localFile para $path; o arquivo local fica. */
-    public function put(string $path, string $localFile): void;
+    /**
+     * Copia o arquivo local $localFile para $path (sobrescreve); o arquivo local fica.
+     *
+     * @param array{mime?: string} $options
+     */
+    public function put(string $path, string $localFile, array $options = []): void;
 
     public function exists(string $path): bool;
 
@@ -32,6 +41,6 @@ interface Disk
     /** Copia o conteudo para $stream (ex.: php://output). false se o arquivo nao existe. */
     public function writeTo(string $path, $stream): bool;
 
-    /** Caminho absoluto no servidor (so faz sentido em disco local). */
-    public function absolutePath(string $path): string;
+    /** Baixa para um arquivo temporario local (quem chama apaga). null se nao existe. */
+    public function download(string $path): ?string;
 }

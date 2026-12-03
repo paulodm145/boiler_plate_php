@@ -39,6 +39,8 @@ if (extension_loaded('redis')) {
 
 $checks[] = Doctor::drivers($drivers, extension_loaded('redis'), $redisError);
 $checks[] = Doctor::writable($rootPath . '/storage/logs', 'storage/logs');
+$checks[] = Doctor::writable($rootPath . '/storage/uploads', 'storage/uploads');
+$checks[] = Doctor::filesystems((string) Config::get('filesystems.default', 'local'), (array) Config::get('filesystems.disks', []), get_loaded_extensions());
 
 try {
     $database = Database::shared();

@@ -203,7 +203,7 @@ Cuidados no Redis:
 
 ```ini
 [program:app-worker]
-command=php /var/www/app/scripts/queue-work.php --queue=default,emails --max-time=3600
+command=php /var/www/app/scripts/queue-work.php --queue=default,emails,files --max-time=3600
 directory=/var/www/app
 user=www-data
 numprocs=2
@@ -233,7 +233,7 @@ After=network.target mysql.service postgresql.service
 [Service]
 User=www-data
 WorkingDirectory=/var/www/app
-ExecStart=/usr/bin/php scripts/queue-work.php --queue=default,emails --max-time=3600
+ExecStart=/usr/bin/php scripts/queue-work.php --queue=default,emails,files --max-time=3600
 Restart=always
 RestartSec=1
 KillSignal=SIGTERM

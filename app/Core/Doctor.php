@@ -121,6 +121,45 @@ final class Doctor
         ));
     }
 
+    /**
+     * Disco padrao existe e os discos remotos configurados (com bucket ou pasta)
+     * tem as extensoes de que precisam. Acesso de verdade: scripts/storage-check.php.
+     *
+     * @param array<string, array<string, mixed>> $disks config('filesystems.disks')
+     * @param list<string> $extensions
+     */
+    public static function filesystems(string $default, array $disks, array $extensions): array
+    {
+        $remote = [];
+        $needed = [];
+
+        foreach ($disks as $name => $disk) {
+            $driver = (string) ($disk['driver'] ?? '');
+
+            if ($driver === 's3' && trim((string) ($disk['bucket'] ?? '')) !== '') {
+                $remote[] = $name;
+                array_push($needed, 'curl', 'SimpleXML');
+            } elseif ($driver === 'google' && trim((string) ($disk['folder_id'] ?? '')) !== '') {
+                $remote[] = $name;
+                array_push($needed, 'curl', 'openssl');
+            }
+        }
+
+        if (!isset($disks[$default])) {
+            return self::result('Discos de arquivos', false, 'FILESYSTEM_DISK=' . $default . ' nao esta em config/filesystems.php.');
+        }
+
+        $missing = array_values(array_diff(array_unique($needed), $extensions));
+
+        if ($missing !== []) {
+            return self::result('Discos de arquivos', false, 'Faltando para ' . implode(', ', $remote) . ': ' . implode(', ', $missing) . '.');
+        }
+
+        return self::result('Discos de arquivos', true, 'Padrao: ' . $default . '.' . ($remote === []
+            ? ''
+            : ' Remotos configurados: ' . implode(', ', $remote) . ' (teste o acesso com scripts/storage-check.php).'));
+    }
+
     private static function currentUser(): string
     {
         if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {

@@ -9,6 +9,7 @@
 /vendor/
 /node_modules/
 /storage/logs/*
+/storage/credentials/
 !/storage/logs/.gitkeep
 /.idea/
 /.vscode/

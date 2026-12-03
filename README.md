@@ -20,6 +20,7 @@ Extraído dos projetos [`blog`](../blog) (paulorb.dev) e [`mydaily`](../mydaily)
 - **Router com pipeline de middleware** (`App\Core\Router` + `App\Core\Middleware`) — rotas autenticadas usam `RequireAuth::class`, mas dá pra escrever outras middlewares (papel, tenant, etc.) do mesmo jeito.
 - **Migrations numeradas em SQL puro**, registradas em `database/migrations/*.sql` e aplicadas por `App\Core\Migrator`.
 - **Ambiente Docker de dev** (PHP 7.2 + Apache + MySQL 8) espelhando o alvo de produção (hospedagem compartilhada travada em PHP 7.2).
+- **Arquivos em disco local, S3 ou Google Drive** com o mesmo código (`Storage::disk('s3')`), envio pela fila e link assinado opcional (veja `docs/arquivos.md`).
 - **Suite de testes própria** (`scripts/test_install.php`, sem PHPUnit) cobrindo `EnvWriter`, `Migrator`, `InstallState`, `Requirements`, `UserRepository` e o pipeline de middleware do `Router`.
 
 ## Stack
@@ -33,6 +34,7 @@ Sem Composer, sem framework, sem build step. O alvo de produção é um servidor
 | Front-end | Bootstrap 5 + Font Awesome (CDN), JS vanilla |
 | Deploy | cópia dos arquivos + `php scripts/migrate.php` + `php scripts/queue-restart.php` |
 | Fila, cache, agendador | no próprio banco (Postgres ou MySQL) ou no Redis (cache, fila e locks), worker em CLI e uma linha no cron |
+| Arquivos | disco local, S3 (ou compatível) ou Google Drive, sem SDK |
 | Dev local | Docker Compose (PHP + Apache + MySQL) |
 
 ## Como começar um projeto novo a partir daqui

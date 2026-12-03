@@ -36,7 +36,7 @@ services:
     container_name: prb_admin_php_worker
     restart: unless-stopped
     user: www-data
-    command: php scripts/queue-work.php --queue=default --sleep=3 --max-time=3600
+    command: php scripts/queue-work.php --queue=default,emails,files --sleep=3 --max-time=3600
     volumes:
       - ./:/var/www/html
       - ./.env.docker:/var/www/html/.env
@@ -129,6 +129,23 @@ services:
     networks:
       - prb_admin_php
 
+  # S3 compativel para desenvolvimento e testes: docker compose --profile s3 up -d
+  # Console em localhost:9011 (user/password12345). Testes: TEST_S3_ENDPOINT=http://minio:9000.
+  minio:
+    image: minio/minio:latest
+    profiles: ["s3"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: user
+      MINIO_ROOT_PASSWORD: password12345
+    ports:
+      - "9010:9000"
+      - "9011:9001"
+    volumes:
+      - prb_admin_php_minio_data:/data
+    networks:
+      - prb_admin_php
+
 volumes:
   prb_admin_php_redis_data:
     name: prb_admin_php_redis_data
@@ -136,6 +153,8 @@ volumes:
     name: prb_admin_php_mysql_data
   prb_admin_php_pgsql_data:
     name: prb_admin_php_pgsql_data
+  prb_admin_php_minio_data:
+    name: prb_admin_php_minio_data
 
 networks:
   prb_admin_php:
