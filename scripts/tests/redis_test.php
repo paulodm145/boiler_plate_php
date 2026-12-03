@@ -6,6 +6,7 @@ use App\Cache\Cache;
 use App\Cache\CacheManager;
 use App\Cache\RedisCacheStore;
 use App\Core\Config;
+use App\Queue\Queue;
 use App\Redis\RedisConnection;
 
 echo "\nRedis\n";
@@ -139,5 +140,126 @@ it('Redis: LockManager cria o RedisLockProvider com LOCK_DRIVER=redis', function
         RedisConnection::forgetAll();
         Config::reset('redis');
         Config::reset('lock');
+    }
+});
+
+queueDriverContract(
+    'Queue (redis)',
+    fn () => new App\Queue\RedisQueueDriver(testRedisConnection()),
+    fn ($first) => new App\Queue\RedisQueueDriver(testRedisConnection(false)),
+    // Sem transacao no Redis: a reserva ja e atomica (Lua).
+    fn ($driver, callable $fn) => $fn(),
+    function (App\Queue\RedisQueueDriver $driver, string $id, int $seconds): void {
+        $client = $driver->connection()->client();
+        $key = $driver->connection()->key('queues:default:reserved');
+
+        foreach ($client->zRange($key, 0, -1) as $member) {
+            if (json_decode($member, true)['id'] === $id) {
+                // Reservado ha $seconds com retry_after 90: venceu ha $seconds - 90.
+                $client->zAdd($key, time() + 90 - $seconds, $member);
+            }
+        }
+    }
+);
+
+it('Redis: o payload volta byte a byte, com acento, barra e aspas', function (): void {
+    $driver = new App\Queue\RedisQueueDriver(testRedisConnection());
+    $payload = json_encode(['uuid' => 'u', 'job' => 'App\\Jobs\\X', 'data' => ['t' => "ação/\"x\"\\n"]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $driver->push('default', $payload, 0);
+
+    assertSame($payload, $driver->reserve(['default'], 90)->payload);
+});
+
+it('Redis: fila no Redis com failed_jobs no banco (fail, retry)', function (): void {
+    $db = queueTestDatabase();
+    Queue::swap(new App\Queue\RedisQueueDriver(testRedisConnection()), new App\Queue\FailedJobRepository($db));
+
+    try {
+        $uuid = Queue::push(new QueueTestJob(['n' => 1]));
+        Queue::fail(Queue::reserve(['default']), new RuntimeException('falhou no Redis'));
+
+        assertSame(0, Queue::size());
+        assertSame($uuid, Queue::failed()[0]['uuid']);
+        assertSame(1, Queue::retry('all'));
+        assertSame(1, Queue::size());
+        assertSame(1, Queue::reserve(['default'])->attempts);
+    } finally {
+        Queue::reset();
+    }
+});
+
+it('Redis: o worker processa job do Redis e o backoff vai para o sorted set de atrasados', function (): void {
+    $db = workerTestSetup();
+    $connection = testRedisConnection();
+    Queue::swap(new App\Queue\RedisQueueDriver($connection), new App\Queue\FailedJobRepository($db));
+
+    try {
+        Queue::push(new QueueTestJob(['n' => 1]));
+        Queue::push(new QueueTestJob(['fail' => true]));
+        $worker = workerFor();
+
+        assertSame('processed', $worker->runNextJob());
+        assertSame([['n' => 1]], QueueTestJob::$handled);
+        assertSame('released', $worker->runNextJob());
+        assertSame(1, $connection->client()->zCard($connection->key('queues:default:delayed')));
+        assertSame(null, $worker->runNextJob(), 'atrasado ainda nao disponivel');
+    } finally {
+        workerTestTeardown();
+    }
+});
+
+it('Redis: push dentro de transacao do banco so chega ao Redis no commit', function (): void {
+    $db = App\Database\Database::shared();
+    Queue::swap(new App\Queue\RedisQueueDriver(testRedisConnection()), new App\Queue\FailedJobRepository(queueTestDatabase()));
+
+    try {
+        try {
+            $db->transaction(function (): void {
+                Queue::push(new QueueTestJob());
+                throw new RuntimeException('desfaz');
+            });
+        } catch (RuntimeException $ignored) {
+        }
+        assertSame(0, Queue::size());
+
+        $db->transaction(function (): void {
+            Queue::push(new QueueTestJob());
+            assertSame(0, Queue::size(), 'dentro da transacao ainda nao');
+        });
+        assertSame(1, Queue::size());
+    } finally {
+        Queue::reset();
+    }
+});
+
+it('Redis: o waiter acorda com o push (BLPOP) e espera o tempo quando nao ha nada', function (): void {
+    $waiter = new App\Queue\RedisQueueWaiter(testRedisConnection());
+    $driver = new App\Queue\RedisQueueDriver(testRedisConnection(false));
+
+    $start = microtime(true);
+    $waiter->wait(['default'], 300);
+    $idle = microtime(true) - $start;
+    assertTrue($idle >= 0.9 && $idle < 2.0, 'esperou o timeout (minimo 1 s): ' . round($idle, 2));
+
+    $driver->push('emails', '"x"', 0);
+    $start = microtime(true);
+    $waiter->wait(['default', 'emails'], 5000);
+    assertTrue(microtime(true) - $start < 0.5, 'acordou na hora com o push');
+});
+
+it('Redis: QueueManager cria driver e waiter Redis com QUEUE_DRIVER=redis', function (): void {
+    try {
+        Config::set('queue.driver', 'redis');
+        Config::set('redis.host', getenv('TEST_REDIS_HOST') ?: '127.0.0.1');
+        Config::set('redis.databases.queue', (int) (getenv('TEST_REDIS_DB') ?: 15));
+        RedisConnection::forgetAll();
+        $manager = new App\Queue\QueueManager();
+
+        assertSame(App\Queue\RedisQueueDriver::class, get_class($manager->driver()));
+        assertSame(App\Queue\RedisQueueWaiter::class, get_class($manager->waiter()));
+    } finally {
+        RedisConnection::forgetAll();
+        Config::reset('redis');
+        Config::reset('queue');
     }
 });
