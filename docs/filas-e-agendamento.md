@@ -1,6 +1,6 @@
 # Filas, cache, locks e agendamento
 
-Tudo roda no banco que o projeto já tem (PostgreSQL ou MySQL/MariaDB), escolhido na instalação. Cada recurso usa o que aquele banco oferece de melhor:
+Por padrão, tudo roda no banco que o projeto já tem (PostgreSQL ou MySQL/MariaDB), escolhido na instalação; cache, fila e locks também podem ir para o Redis. Cada recurso usa o que aquele banco oferece de melhor:
 
 | Recurso | PostgreSQL | MySQL / MariaDB |
 |---|---|---|
@@ -25,7 +25,7 @@ Configuração (só em `config/*.php`; o código lê `config()`):
 | `QUEUE_RETRY_AFTER` | `queue.retry_after` | `90` |
 | `LOCK_DRIVER` | `lock.driver` | `database` |
 
-`redis` ainda não está implementado: o contrato já existe (`docs/superpowers/specs/2026-12-02-drivers-e-redis-design.md`), e pedir `redis` hoje dá um erro claro.
+Cada área pode ir para o Redis sozinha (`CACHE_DRIVER=redis`, por exemplo, com a fila ainda no banco). Veja a seção **Redis** abaixo.
 
 ## Fila
 
@@ -164,6 +164,38 @@ return function (Schedule $schedule): void {
 - No Docker de dev, o serviço `scheduler` roda `scripts/schedule-work.php`, que chama o `schedule-run.php` a cada minuto.
 
 Tarefas do core: `cache:prune` (de hora em hora), `queue:prune-failed` (falhos com mais de 30 dias, às 3h10), `jwt:prune` (refresh tokens e denylist do JWT vencidos, às 3h20) e `uploads:stale` (uploads interrompidos, a cada 15 minutos).
+
+## Redis
+
+Com `CACHE_DRIVER`, `QUEUE_DRIVER` e/ou `LOCK_DRIVER` em `redis`, a área passa a usar o Redis sem mudar o código que chama `Cache::`, `Queue::` ou `Lock::`. Precisa da extensão **phpredis** (`pecl install redis`, já na imagem do Docker) e de um Redis 6 ou superior.
+
+| `.env` | Config | Padrão |
+|---|---|---|
+| `REDIS_HOST` / `REDIS_PORT` | `redis.host` / `redis.port` | `127.0.0.1` / `6379` |
+| `REDIS_PASSWORD` | `redis.password` | vazio |
+| `REDIS_PREFIX` | `redis.prefix` | `app:` (todas as chaves; duas aplicações num Redis) |
+| `REDIS_CACHE_DB` | `redis.databases.cache` | `1` |
+| `REDIS_QUEUE_DB` | `redis.databases.queue` | `0` |
+| `REDIS_LOCK_DB` | `redis.databases.lock` | `0` |
+
+Cache e fila ficam em bancos lógicos diferentes de propósito: um `FLUSHDB` no banco do cache nunca apaga jobs.
+
+| Área | Como fica no Redis |
+|---|---|
+| Cache | `GET`, `SET EX`, `SET NX EX` (o `add`), `INCRBY`, `DEL`. O Redis expira as chaves sozinho; `cache:prune` não faz nada. |
+| Lock | `SET lock:<nome> <token> NX PX <ttl>`, liberado por Lua só se o token ainda for o dono. O TTL vale de verdade: um processo que morre segurando o lock libera quando ele vence (padrão 300 s no `Lock::attempt`, `->lockFor()` no agendador). |
+| Fila | lista `queues:<fila>`, sorted sets `:delayed` e `:reserved`, reserva e devolução em scripts Lua atômicos, no modelo do Laravel. A reserva vencida (`queue.retry_after`) volta para a fila na próxima reserva. |
+| Worker | espera com `BLPOP` nas listas `queues:<fila>:notify`, numa conexão só dele: o `push` acorda o worker na hora, como o `LISTEN` do Postgres. Job atrasado é pego no fim do `--sleep`. |
+
+Continuam **no banco**, qualquer que seja o driver: `failed_jobs` (falha precisa ser durável e consultável) e a espera do `push` pelo commit da transação do banco (`afterCommit`), para o worker nunca procurar uma linha que ainda não foi gravada.
+
+No Docker de dev: `docker compose --profile redis up -d` sobe o `redis:7-alpine` (porta `6381` fora do Docker), e no `.env` use `REDIS_HOST=redis`. Confira com `php scripts/doctor.php`, que testa a extensão e faz um `PING` em cada uso configurado.
+
+Cuidados no Redis:
+
+- A fila no Redis não sobrevive a perder o Redis: configure persistência (`appendonly yes`, como no compose) se os jobs não puderem se perder.
+- `maxmemory-policy` precisa ser `noeviction` no banco da fila. Com uma política de despejo, o Redis pode apagar jobs para liberar memória. Se o cache e a fila dividirem a instância, prefira duas instâncias ou deixe o cache com TTL em tudo.
+- Trocar o driver da fila com jobs pendentes não migra os jobs: esvazie a fila antiga antes (rode o worker até `Queue::size()` zerar).
 
 ## Supervisor
 
