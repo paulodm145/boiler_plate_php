@@ -33,6 +33,11 @@ abstract class Model
     // Conexao explicita desta instancia (a do repositorio que a buscou ou criou).
     private ?Database $database = null;
 
+    // Veio de uma lista com mais de um model: carregar relacao sob demanda aqui e N+1.
+    private bool $inCollection = false;
+
+    private static bool $preventLazyLoading = false;
+
     // Nome da conexao em config/database.php; null = a conexao padrao.
     protected ?string $connection = null;
 
@@ -106,6 +111,38 @@ abstract class Model
     public function useDatabase(?Database $database): void
     {
         $this->database = $database;
+    }
+
+    /** Conexao escolhida na hora para esta instancia (Model::on), ou null = a do model. */
+    public function getDatabase(): ?Database
+    {
+        return $this->database;
+    }
+
+    /**
+     * Fora de producao, acessar uma relacao nao carregada num model que veio
+     * de uma lista lanca LazyLoadingException (N+1). Ligado em public/index.php
+     * e no runner de testes; em producao a relacao carrega sob demanda.
+     */
+    public static function preventLazyLoading(bool $prevent = true): void
+    {
+        self::$preventLazyLoading = $prevent;
+    }
+
+    public function setRelation(string $name, $value): void
+    {
+        $this->relations[$name] = $value;
+    }
+
+    public function relationLoaded(string $name): bool
+    {
+        return array_key_exists($name, $this->relations);
+    }
+
+    /** @internal usado pelo QueryBuilder::get() quando a lista tem mais de um model */
+    public function markInCollection(): void
+    {
+        $this->inCollection = true;
     }
 
     public static function find(int $id): ?self
@@ -371,6 +408,10 @@ abstract class Model
             $result = $this->$name();
 
             if ($result instanceof Relations\Relation) {
+                if (self::$preventLazyLoading && $this->inCollection) {
+                    throw LazyLoadingException::for($this, $name);
+                }
+
                 $this->relations[$name] = $result->getResults();
 
                 return $this->relations[$name];

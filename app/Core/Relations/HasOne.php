@@ -8,4 +8,9 @@ class HasOne extends HasMany
     {
         return $this->first();
     }
+
+    protected function match(array $matches)
+    {
+        return $matches[0] ?? null;
+    }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\LazyLoadingException;
 use App\Core\Model;
 use App\Database\Database;
 
@@ -558,4 +559,54 @@ it('QueryBuilder recusa update(), increment() e delete() sem where (nunca a tabe
         } catch (LogicException) {
         }
     }
+});
+
+echo "\nModel relations: with() e N+1\n";
+
+/** Dois autores (um sem livros nem tags), tres livros, uma capa. */
+function eagerFixture(): array
+{
+    authorBookFixture();
+    $machado = Author::create(['name' => 'Machado']);
+    $clarice = Author::create(['name' => 'Clarice']);
+    $sem = Author::create(['name' => 'Sem livros']);
+    $dom = Book::create(['title' => 'Dom Casmurro', 'author_id' => $machado->id]);
+    Book::create(['title' => 'Bras Cubas', 'author_id' => $machado->id]);
+    Book::create(['title' => 'A hora da estrela', 'author_id' => $clarice->id]);
+    Cover::create(['book_id' => $dom->id, 'url' => 'dom.jpg']);
+    $tag = Tag::create(['name' => 'classico']);
+    $machado->tags()->attach($tag->id);
+
+    return [$machado, $clarice, $sem];
+}
+
+it('relacao sob demanda num model de uma lista vira LazyLoadingException (N+1); num model sozinho, nao', function (): void {
+    [$machado] = eagerFixture();
+    $authors = Author::query()->orderBy('id')->get();
+
+    assertThrowsClass(LazyLoadingException::class, fn () => $authors[0]->books);
+    assertSame(2, count(Author::find($machado->id)->books));
+});
+
+it('with() carrega hasMany, belongsTo, hasOne e belongsToMany de toda a lista', function (): void {
+    eagerFixture();
+
+    $authors = Author::query()->with('books', 'tags')->orderBy('id')->get();
+    assertSame([2, 1, 0], array_map(fn (Author $a) => count($a->books), $authors));
+    assertSame(['classico'], array_map(fn (Tag $t) => $t->name, $authors[0]->tags));
+    assertSame([], $authors[2]->tags);
+
+    $books = Book::query()->with('author', 'cover')->orderBy('id')->get();
+    assertSame(['Machado', 'Machado', 'Clarice'], array_map(fn (Book $b) => $b->author->name, $books));
+    assertSame(['dom.jpg', null, null], array_map(fn (Book $b) => $b->cover?->url, $books));
+});
+
+it('with() aninhado vai ate dois niveis; tres niveis pede SQL puro', function (): void {
+    eagerFixture();
+
+    $authors = Author::query()->with('books.cover')->orderBy('id')->get();
+    assertSame('dom.jpg', $authors[0]->books[0]->cover->url);
+
+    assertThrowsClass(InvalidArgumentException::class, fn () => Author::query()->with('books.cover.author'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => Author::query()->with('inexistente')->get());
 });

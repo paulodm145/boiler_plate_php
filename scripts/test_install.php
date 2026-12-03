@@ -27,6 +27,9 @@ $GLOBALS['test_failures'] = 0;
 $GLOBALS['test_count'] = 0;
 $GLOBALS['test_temp_dirs'] = [];
 
+// Como em desenvolvimento: um N+1 nos testes vira erro (Model::preventLazyLoading).
+App\Core\Model::preventLazyLoading();
+
 function it(string $name, callable $body): void
 {
     $GLOBALS['test_count']++;
@@ -44,6 +47,20 @@ function it(string $name, callable $body): void
         // vazaria para o teste seguinte e passaria por cima do $connection do model.
         \App\Core\Model::forgetConnection();
     }
+}
+
+/** Espera exatamente esta classe de excecao (assertThrows aceita qualquer uma). */
+function assertThrowsClass(string $class, callable $body, string $message = ''): void
+{
+    try {
+        $body();
+    } catch (Throwable $error) {
+        assertSame($class, $error::class, $message);
+
+        return;
+    }
+
+    throw new RuntimeException(($message !== '' ? $message . ' — ' : '') . 'esperava ' . $class . ', nada foi lancado');
 }
 
 function assertSame($expected, $actual, string $message = ''): void

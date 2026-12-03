@@ -7,7 +7,6 @@ use App\Database\Database;
 
 class BelongsToMany extends Relation
 {
-    private $relatedClass;
     private $pivotTable;
     private $foreignPivotKey;
     private $relatedPivotKey;
@@ -16,7 +15,6 @@ class BelongsToMany extends Relation
     {
         parent::__construct($relatedClass, $parent);
 
-        $this->relatedClass = $relatedClass;
         $this->pivotTable = $pivotTable;
         $this->foreignPivotKey = $foreignPivotKey;
         $this->relatedPivotKey = $relatedPivotKey;
@@ -35,10 +33,67 @@ class BelongsToMany extends Relation
             return [];
         }
 
-        $relatedClass = $this->relatedClass;
-        $ownerKey = (new $relatedClass())->getKeyName();
+        return $this->query->whereIn($this->relatedKey(), $ids)->get();
+    }
 
-        return $relatedClass::query()->whereIn($ownerKey, $ids)->get();
+    public function first(): ?Model
+    {
+        return $this->get()[0] ?? null;
+    }
+
+    public function eagerLoad(array $parents, string $name): array
+    {
+        $parentKey = $this->parent->getKeyName();
+        $parentIds = self::keys($parents, $parentKey);
+        $pivot = $parentIds === [] ? [] : $this->pivotRows($parentIds);
+
+        $relatedIds = array_values(array_unique(array_column($pivot, $this->relatedPivotKey)));
+        $related = $relatedIds === [] ? [] : $this->query->whereIn($this->relatedKey(), $relatedIds)->get();
+        $byId = self::groupBy($related, $this->relatedKey());
+
+        $byParent = [];
+
+        foreach ($pivot as $row) {
+            foreach ($byId[(string) $row[$this->relatedPivotKey]] ?? [] as $model) {
+                $byParent[(string) $row[$this->foreignPivotKey]][] = $model;
+            }
+        }
+
+        foreach ($parents as $parent) {
+            $parent->setRelation($name, $byParent[(string) $parent->getAttribute($parentKey)] ?? []);
+        }
+
+        return $related;
+    }
+
+    /** Nao usado: get() filtra pela tabela pivot. */
+    protected function addConstraints(): void
+    {
+    }
+
+    private function relatedKey(): string
+    {
+        $relatedClass = $this->relatedClass;
+
+        return (new $relatedClass())->getKeyName();
+    }
+
+    /** Linhas da pivot de todos os pais, numa consulta. */
+    private function pivotRows(array $parentIds): array
+    {
+        $placeholders = [];
+        $params = [];
+
+        foreach (array_values($parentIds) as $index => $id) {
+            $placeholders[] = ':parent_' . $index;
+            $params['parent_' . $index] = $id;
+        }
+
+        return $this->connection()->fetchAll(
+            'SELECT ' . $this->foreignPivotKey . ', ' . $this->relatedPivotKey . ' FROM ' . $this->pivotTable
+                . ' WHERE ' . $this->foreignPivotKey . ' IN (' . implode(', ', $placeholders) . ')',
+            $params
+        );
     }
 
     // Check-then-insert, nao atomico: sob escrita concorrente na mesma
@@ -114,6 +169,6 @@ class BelongsToMany extends Relation
     {
         $parentClass = get_class($this->parent);
 
-        return $parentClass::connection();
+        return $this->parent->getDatabase() ?? $parentClass::connection();
     }
 }
