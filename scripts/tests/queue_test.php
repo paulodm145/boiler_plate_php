@@ -207,18 +207,18 @@ it('Queue::forgetFailed e pruneFailed por idade', function (): void {
     }
 });
 
-it('QueueManager escolhe o driver pelo banco e recusa redis por enquanto', function (): void {
+it('QueueManager escolhe o driver pelo banco e recusa driver desconhecido', function (): void {
     $db = testConnection();
     $expected = $db->driver() === 'pgsql' ? PostgresQueueDriver::class : MySqlQueueDriver::class;
     assertSame($expected, get_class((new QueueManager($db))->driver()));
 
     try {
-        Config::set('queue.driver', 'redis');
+        Config::set('queue.driver', 'sqs');
         try {
             (new QueueManager($db))->driver();
             throw new RuntimeException('deveria ter lancado');
-        } catch (RuntimeException $exception) {
-            assertContains('redis ainda nao implementado', $exception->getMessage());
+        } catch (InvalidArgumentException $exception) {
+            assertContains('sqs', $exception->getMessage());
         }
     } finally {
         Config::reset('queue');

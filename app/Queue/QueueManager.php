@@ -5,8 +5,8 @@ namespace App\Queue;
 use App\Core\Config;
 use App\Database\Connector;
 use App\Database\Database;
+use App\Redis\RedisConnection;
 use InvalidArgumentException;
-use RuntimeException;
 
 /** Escolhe e guarda o QueueDriver pelo config('queue.driver') e o repositorio de falhos. */
 final class QueueManager
@@ -24,12 +24,16 @@ final class QueueManager
     }
 
     /**
-     * Espera do worker com a fila vazia: LISTEN numa conexao propria no
-     * Postgres, polling com backoff no MySQL.
+     * Espera do worker com a fila vazia: BLPOP numa conexao propria no Redis,
+     * LISTEN numa conexao propria no Postgres, polling com backoff no MySQL.
      */
     public function waiter(): QueueWaiter
     {
         $driver = $this->driver();
+
+        if ($driver instanceof RedisQueueDriver) {
+            return new RedisQueueWaiter(RedisConnection::make('queue'));
+        }
 
         if ($driver instanceof PostgresQueueDriver) {
             $config = (array) Config::get('database', []);
@@ -60,11 +64,11 @@ final class QueueManager
     private function create(string $driver): QueueDriver
     {
         if ($driver === 'redis') {
-            throw new RuntimeException('Driver redis ainda nao implementado para queue.');
+            return new RedisQueueDriver(RedisConnection::for('queue'));
         }
 
         if ($driver !== 'database') {
-            throw new InvalidArgumentException('Driver de fila desconhecido: "' . $driver . '" (use database).');
+            throw new InvalidArgumentException('Driver de fila desconhecido: "' . $driver . '" (use database ou redis).');
         }
 
         $database = $this->database ?? Database::shared();

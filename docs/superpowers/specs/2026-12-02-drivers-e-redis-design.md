@@ -1,6 +1,6 @@
 # Drivers plugáveis e preparação para Redis (design)
 
-Data: 2026-12-02. Complementa `2026-12-02-filas-cache-agendamento-design.md`. Esta spec **define os contratos e o padrão**; a implementação Redis é uma entrega posterior.
+Data: 2026-12-02. Complementa `2026-12-02-filas-cache-agendamento-design.md`. Esta spec **define os contratos e o padrão**. **Status:** os Adapters Redis de cache, fila e lock foram implementados em 2026-12-03 (plano `docs/superpowers/plans/2026-12-03-redis.md`); as diferenças em relação a esta spec estão no fim.
 
 ## Intenção
 
@@ -212,3 +212,10 @@ Cada backend também implementa os contratos de leitura `QueueInspector`, `Cache
 - Fila Redis no modelo de listas + sorted sets do Laravel; Streams como alternativa.
 - `Queue::push()` sempre depois do commit.
 - Lock com TTL e token no contrato, ignorados pelo Adapter de banco.
+
+## Diferenças na implementação (2026-12-03)
+
+- `CacheStore::get()` devolve o texto gravado (`?string`), não o valor decodificado: o JSON é da fachada, já que o `put()` recebe texto.
+- `QueueWaiter` ganhou `reset()` (o worker avisa que processou um job; o polling do MySQL volta a ser rápido).
+- O `RedisQueueWaiter` usa `BLPOP` em listas `queues:<fila>:notify` alimentadas pelo `push`, em vez de `BLMOVE`/`BZPOPMIN` na própria fila: a reserva continua toda no Lua, e o waiter só acorda o worker. O timeout é inteiro (mínimo 1 s), porque o phpredis recusa fração em várias versões.
+- `RedisConnection::make()` abre conexão nova (a do waiter); `for()` reaproveita uma por uso.

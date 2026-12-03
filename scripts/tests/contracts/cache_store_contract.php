@@ -8,8 +8,9 @@ use App\Cache\CacheStore;
  * Casos que todo CacheStore cumpre (banco hoje, Redis depois). O store guarda
  * texto (JSON montado pela fachada); $makeStore() devolve um store sobre um
  * backend vazio. $expire($store, $key) forca a chave a vencer agora.
+ * $nativeExpiry: o backend apaga vencidas sozinho (Redis), e pruneExpired devolve 0.
  */
-function cacheStoreContract(string $label, callable $makeStore, callable $expire): void
+function cacheStoreContract(string $label, callable $makeStore, callable $expire, bool $nativeExpiry = false): void
 {
     it("{$label}: put e get devolvem o texto gravado; chave ausente e null", function () use ($makeStore): void {
         /** @var CacheStore $store */
@@ -68,7 +69,7 @@ function cacheStoreContract(string $label, callable $makeStore, callable $expire
         assertSame(null, $store->get('a'));
     });
 
-    it("{$label}: pruneExpired apaga so as vencidas e conta", function () use ($makeStore, $expire): void {
+    it("{$label}: pruneExpired apaga so as vencidas e conta", function () use ($makeStore, $expire, $nativeExpiry): void {
         $store = $makeStore();
         $store->put('velha1', '1', 60);
         $store->put('velha2', '1', 60);
@@ -77,7 +78,8 @@ function cacheStoreContract(string $label, callable $makeStore, callable $expire
         $expire($store, 'velha1');
         $expire($store, 'velha2');
 
-        assertSame(2, $store->pruneExpired());
+        assertSame($nativeExpiry ? 0 : 2, $store->pruneExpired());
+        assertSame(null, $store->get('velha1'));
         assertSame('1', $store->get('nova'));
         assertSame('1', $store->get('eterna'));
     });
