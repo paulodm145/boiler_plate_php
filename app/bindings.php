@@ -4,6 +4,7 @@ use App\Cache\CacheManager;
 use App\Core\Container;
 use App\Lock\LockManager;
 use App\Queue\QueueManager;
+use App\Storage\StorageManager;
 
 /*
  * Registros do container de injecao de dependencia, carregados uma vez por
@@ -28,4 +29,6 @@ return function (Container $container): void {
     $container->singleton(LockManager::class);
     $container->singleton(CacheManager::class);
     $container->singleton(QueueManager::class);
+    // Um Disk por nome: clientes HTTP e tokens de acesso reaproveitados no processo.
+    $container->singleton(StorageManager::class);
 };

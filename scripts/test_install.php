@@ -269,6 +269,8 @@ require_once __DIR__ . '/tests/admin_password_reset_test.php';
 require_once __DIR__ . '/tests/password_reset_service_test.php';
 require_once __DIR__ . '/tests/settings_service_test.php';
 require_once __DIR__ . '/tests/uploaded_files_test.php';
+require_once __DIR__ . '/tests/contracts/disk_contract.php';
+require_once __DIR__ . '/tests/storage_manager_test.php';
 require_once __DIR__ . '/tests/storage_test.php';
 require_once __DIR__ . '/tests/file_response_test.php';
 require_once __DIR__ . '/tests/csv_export_test.php';

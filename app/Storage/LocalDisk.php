@@ -9,22 +9,24 @@ use RuntimeException;
  * negando acesso). Arquivos 0640: o cron pode rodar com outro usuario do
  * mesmo grupo que o servidor web, mas ninguem mais le.
  */
-final class LocalDisk implements Disk
+final class LocalDisk implements Disk, LocalPaths
 {
     public const NAME = 'local';
     private const FILE_MODE = 0640;
     private const FOLDER_MODE = 0755;
 
     private readonly string $root;
+    private readonly string $name;
 
-    public function __construct(string $root)
+    public function __construct(string $root, string $name = self::NAME)
     {
         $this->root = rtrim($root, '/');
+        $this->name = $name;
     }
 
     public function name(): string
     {
-        return self::NAME;
+        return $this->name;
     }
 
     /** Caminho absoluto, para o que precisa de arquivo local (ex.: processar uma imagem). */
@@ -35,7 +37,7 @@ final class LocalDisk implements Disk
         return $this->root . '/' . $path;
     }
 
-    public function put(string $path, string $localFile): void
+    public function put(string $path, string $localFile, array $options = []): void
     {
         $target = $this->absolutePath($path);
         $this->ensureFolder(dirname($target));
@@ -93,7 +95,7 @@ final class LocalDisk implements Disk
 
     public function deleteDirectory(string $prefix): void
     {
-        $folder = $this->absolutePath(trim($prefix, '/'));
+        $folder = $this->absolutePath($prefix);
 
         if (!is_dir($folder)) {
             return;
@@ -124,6 +126,23 @@ final class LocalDisk implements Disk
         fclose($source);
 
         return true;
+    }
+
+    public function download(string $path): ?string
+    {
+        $file = $this->absolutePath($path);
+
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $local = tempnam(sys_get_temp_dir(), 'disk');
+
+        if ($local === false || !@copy($file, $local)) {
+            throw new StorageException('Nao foi possivel copiar o arquivo do disco local.');
+        }
+
+        return $local;
     }
 
     private function ensureFolder(string $folder): void

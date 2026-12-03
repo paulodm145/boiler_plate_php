@@ -1,6 +1,6 @@
 # ADR 0002: Armazenamento de arquivos em discos (local, S3 e Google Drive)
 
-- **Status:** proposto (2026-12-03)
+- **Status:** aceito (2026-12-03)
 - **Data:** 2026-12-03
 - **Escopo:** todo arquivo guardado pela aplicação (uploads, exportações gravadas, anexos). Não cobre assets em `public/` nem logs.
 - **Detalhe de implementação:** `docs/superpowers/specs/2026-12-03-armazenamento-em-nuvem-design.md`.
@@ -42,5 +42,8 @@ Padrão igual ao de cache e fila: **Facade (`Storage`) → Manager (`StorageMana
 
 - `UploadService`, `StoredFile` e `FileResponse` passam a receber o disco pelo nome (`Storage::disk(...)`), sem `new LocalDisk(...)` espalhado.
 - Disco remoto deixa o upload mais lento dentro do request. O `UploadService` ganha o modo de envio pela fila (grava no disco local e um job copia para o disco remoto), escolhido na chamada.
+- O `FileResponse` entrega por proxy por padrão; URL assinada é opção por chamada, só em disco que a suporte.
+- Exclusão no Google Drive é definitiva por padrão (`GOOGLE_DRIVE_TRASH=true` manda para a lixeira).
+- O Google Drive aceita os dois modos de autenticação: conta de serviço (Google Workspace, Drive compartilhado) e OAuth com refresh token (conta pessoal).
 - O Google Drive não tem caminhos, só IDs. O `GoogleDriveDisk` mantém a ilusão de caminho (pastas espelhando o caminho e o caminho gravado nas propriedades do arquivo); o ID nunca sai do Adapter (regra 2).
 - **ADR 0001 não muda:** a proibição de RS256 vale para os tokens da nossa API. A conta de serviço do Google exige que a aplicação **assine** uma asserção RS256 enviada ao Google, o que não toca na verificação dos nossos tokens.

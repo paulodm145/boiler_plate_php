@@ -7,8 +7,8 @@ use App\Helpers\FileName;
 use App\Helpers\Uuid;
 use App\Services\ServiceResult;
 use App\Storage\Disk;
-use App\Storage\LocalDisk;
 use App\Storage\MimeTypes;
+use App\Storage\Storage;
 use App\Storage\StoragePath;
 use RuntimeException;
 
@@ -21,19 +21,22 @@ use RuntimeException;
  * mostrar. Nao toca em banco nem em sessao: quem chama grava a linha.
  *
  *     $result = $uploads->store($_FILES['avatar'] ?? null, 'avatars', 2 * 1024 * 1024, MimeTypes::IMAGES);
+ *     $result = $uploads->store($_FILES['contrato'] ?? null, 'contratos', 5 * 1024 * 1024, MimeTypes::DOCUMENTS, disk: 's3');
+ *
+ * Sem $disk, grava no disco do construtor ou, sem ele, em config('filesystems.default').
  */
 final class UploadService
 {
-    private Disk $disk;
+    private ?Disk $disk;
     private string $stagingDirectory;
     /** @var callable(string, string): bool */
     private $mover;
 
-    /** $mover existe so para os testes (arquivos de teste nao vem de upload HTTP). */
+    /** $disk fixa o disco (testes); $mover existe so para os testes (arquivos de teste nao vem de upload HTTP). */
     public function __construct(?Disk $disk = null, ?string $stagingDirectory = null, ?callable $mover = null)
     {
         $root = dirname(__DIR__, 3) . '/storage/uploads';
-        $this->disk = $disk ?? new LocalDisk($root);
+        $this->disk = $disk;
         $this->stagingDirectory = rtrim($stagingDirectory ?? $root . '/.staging', '/');
         $this->mover = $mover ?? 'move_uploaded_file';
     }
@@ -45,8 +48,9 @@ final class UploadService
      * ok(['path', 'disk', 'mime', 'size', 'original_name']) |
      * fail(missing_file | upload_failed | file_too_large | invalid_type | could_not_save)
      */
-    public function store(?array $file, string $folder, int $maxBytes, array $allowedMimeToExt): ServiceResult
+    public function store(?array $file, string $folder, int $maxBytes, array $allowedMimeToExt, ?string $disk = null): ServiceResult
     {
+        $target = $disk !== null ? Storage::disk($disk) : ($this->disk ?? Storage::disk());
         StoragePath::assertSafe(trim($folder, '/'));
 
         $error = $file['error'] ?? null;
@@ -80,7 +84,7 @@ final class UploadService
                 return ServiceResult::fail('invalid_type');
             }
 
-            return $this->put($staged, trim($folder, '/'), $mime, $allowedMimeToExt[$mime], (string) ($file['name'] ?? ''));
+            return $this->put($target, $staged, trim($folder, '/'), $mime, $allowedMimeToExt[$mime], (string) ($file['name'] ?? ''));
         } finally {
             @unlink($staged);
         }
@@ -112,21 +116,21 @@ final class UploadService
         return @call_user_func($this->mover, $uploadedFile, $staged) ? $staged : null;
     }
 
-    private function put(string $staged, string $folder, string $mime, string $extension, string $originalName): ServiceResult
+    private function put(Disk $disk, string $staged, string $folder, string $mime, string $extension, string $originalName): ServiceResult
     {
         $path = $folder . '/' . gmdate('Y/m') . '/' . Uuid::v4() . '.' . $extension;
 
         try {
-            $this->disk->put($path, $staged);
+            $disk->put($path, $staged, ['mime' => $mime]);
         } catch (RuntimeException $failure) {
-            Logger::error('Arquivo enviado nao foi gravado no disco.', ['disk' => $this->disk->name(), 'error' => $failure->getMessage()]);
+            Logger::error('Arquivo enviado nao foi gravado no disco.', ['disk' => $disk->name(), 'error' => $failure->getMessage()]);
 
             return ServiceResult::fail('could_not_save');
         }
 
         return ServiceResult::ok([
             'path' => $path,
-            'disk' => $this->disk->name(),
+            'disk' => $disk->name(),
             'mime' => $mime,
             'size' => (int) filesize($staged),
             'original_name' => FileName::clean($originalName),

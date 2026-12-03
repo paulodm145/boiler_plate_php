@@ -187,9 +187,9 @@ O Drive identifica arquivos por ID, e duas pastas podem ter o mesmo nome. O Adap
 - Sincronizar o que alguém mudar à mão no Drive ou no bucket.
 - Versionamento de arquivos e lixeira próprios.
 
-## Decisões a confirmar com o dono
+## Decisões do dono (2026-12-03)
 
-- **Autenticação do Drive:** suportar os dois modos (`service_account` com Drive compartilhado e `oauth` com refresh token) ou só um. A conta de serviço é o caminho recomendado pelo Google para servidor, mas só funciona com Google Workspace; para conta pessoal, só `oauth`.
-- **Envio pela fila** já na primeira entrega (fase 5) ou só o envio síncrono.
-- **Proxy ou URL assinada** como padrão do `FileResponse` no S3 (a spec propõe proxy como padrão, URL assinada por opção).
-- **Exclusão no Drive:** definitiva (proposta) ou para a lixeira.
+- **Autenticação do Drive:** os dois modos, `service_account` (Workspace, Drive compartilhado) e `oauth` (refresh token, conta pessoal), escolhidos pelo `.env`.
+- **Envio pela fila** entra na primeira entrega (fase 5), com o envio síncrono continuando disponível.
+- **`FileResponse` no S3:** proxy pela aplicação como padrão; URL assinada de até 15 minutos por opção na chamada.
+- **Exclusão no Drive:** definitiva; `GOOGLE_DRIVE_TRASH=true` manda para a lixeira.
