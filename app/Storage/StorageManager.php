@@ -2,6 +2,7 @@
 
 namespace App\Storage;
 
+use App\Storage\GoogleDrive\GoogleDriveDisk;
 use App\Storage\S3\S3Client;
 use App\Storage\S3\S3Disk;
 use InvalidArgumentException;
@@ -41,7 +42,21 @@ final class StorageManager
         return match ($driver) {
             'local' => new LocalDisk((string) ($config['root'] ?? ''), $name),
             's3' => new S3Disk($name, new S3Client($this->require($name, $config, ['key', 'secret', 'region', 'bucket']))),
+            'google' => new GoogleDriveDisk($name, $this->require($name, $config, $this->googleKeys($name, $config))),
             default => throw new InvalidArgumentException("Driver \"{$driver}\" do disco \"{$name}\" nao existe."),
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @return list<string>
+     */
+    private function googleKeys(string $name, array $config): array
+    {
+        return match ($config['auth'] ?? '') {
+            'service_account' => ['folder_id', 'credentials'],
+            'oauth' => ['folder_id', 'client_id', 'client_secret', 'refresh_token'],
+            default => throw new InvalidArgumentException("Disco \"{$name}\": auth deve ser service_account ou oauth."),
         };
     }
 

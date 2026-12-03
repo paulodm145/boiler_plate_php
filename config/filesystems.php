@@ -37,5 +37,28 @@ return [
             // AES256 ou aws:kms; vazio = padrao do bucket.
             'sse' => (string) Env::get('AWS_SSE', ''),
         ],
+
+        // Google Drive: arquivos dentro da pasta folder_id (pastas espelham o caminho).
+        'google' => [
+            'driver' => 'google',
+            // service_account (JSON da conta de servico; compartilhe a pasta com o e-mail dela)
+            // ou oauth (conta Google; refresh token gerado por scripts/drive-authorize.php).
+            'auth' => trim((string) Env::get('GOOGLE_DRIVE_AUTH', 'service_account')),
+            // Caminho do JSON, absoluto ou relativo ao projeto, fora do docroot (ex.: storage/credentials/google.json).
+            'credentials' => (string) Env::get('GOOGLE_DRIVE_CREDENTIALS', ''),
+            'client_id' => (string) Env::get('GOOGLE_DRIVE_CLIENT_ID', ''),
+            'client_secret' => (string) Env::get('GOOGLE_DRIVE_CLIENT_SECRET', ''),
+            'refresh_token' => (string) Env::get('GOOGLE_DRIVE_REFRESH_TOKEN', ''),
+            // Vazio: "drive" com conta de servico, "drive.file" com OAuth.
+            'scope' => (string) Env::get('GOOGLE_DRIVE_SCOPE', ''),
+            'folder_id' => (string) Env::get('GOOGLE_DRIVE_FOLDER_ID', ''),
+            // Id do Drive compartilhado onde a pasta esta (vazio = Meu Drive).
+            'shared_drive_id' => (string) Env::get('GOOGLE_DRIVE_SHARED_DRIVE_ID', ''),
+            // true = delete manda para a lixeira; false = apaga de vez.
+            'trash' => Env::get('GOOGLE_DRIVE_TRASH', 'false') === 'true',
+            'resumable_threshold' => 5 * 1024 * 1024,
+            // Multiplo de 256 KB (exigencia da API).
+            'chunk_size' => max(1, intdiv((int) Env::get('GOOGLE_DRIVE_CHUNK_SIZE', (string) (8 * 1024 * 1024)), 262144)) * 262144,
+        ],
     ],
 ];

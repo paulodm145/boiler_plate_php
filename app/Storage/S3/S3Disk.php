@@ -4,6 +4,7 @@ namespace App\Storage\S3;
 
 use App\Http\Client\HttpResponse;
 use App\Storage\Disk;
+use App\Storage\DownloadsToTempFile;
 use App\Storage\StorageException;
 use App\Storage\StoragePath;
 use App\Storage\TemporaryUrls;
@@ -19,6 +20,8 @@ use SimpleXMLElement;
  */
 final class S3Disk implements Disk, TemporaryUrls
 {
+    use DownloadsToTempFile;
+
     private const DEFAULT_THRESHOLD = 64 * 1024 * 1024;
     private const DEFAULT_PART_SIZE = 16 * 1024 * 1024;
 
@@ -141,34 +144,6 @@ final class S3Disk implements Disk, TemporaryUrls
         $this->expectSuccess('GetObject', $response);
 
         return true;
-    }
-
-    public function download(string $path): ?string
-    {
-        $local = tempnam(sys_get_temp_dir(), 's3');
-        $stream = $local === false ? false : fopen($local, 'wb');
-
-        if ($stream === false) {
-            throw new StorageException('Nao foi possivel criar o arquivo temporario.');
-        }
-
-        try {
-            $found = $this->writeTo($path, $stream);
-        } catch (\Throwable $failure) {
-            fclose($stream);
-            @unlink($local);
-            throw $failure;
-        }
-
-        fclose($stream);
-
-        if (!$found) {
-            @unlink($local);
-
-            return null;
-        }
-
-        return $local;
     }
 
     public function temporaryUrl(string $path, DateTimeInterface $expiresAt, string $mimeType, string $contentDisposition): string
