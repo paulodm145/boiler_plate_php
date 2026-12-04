@@ -5,12 +5,16 @@ namespace App\Http\Client;
 /**
  * Transporte de verdade, sobre a extensao curl. Corpo em arquivo via
  * CURLOPT_INFILE (nao carrega na memoria); resposta 2xx com sink vai direto
- * ao stream; erro fica no corpo. Verifica TLS sempre.
+ * ao stream; erro fica no corpo. Verifica TLS sempre e nunca segue redirect
+ * (ADR 0003). Unica classe que chama curl_*.
  */
 final class CurlTransport implements Transport
 {
-    public function __construct(private readonly int $timeoutSeconds = 60, private readonly int $connectTimeoutSeconds = 10)
-    {
+    public function __construct(
+        private readonly int $timeoutSeconds = 60,
+        private readonly int $connectTimeoutSeconds = 10,
+        private readonly string $userAgent = ''
+    ) {
     }
 
     public function send(HttpRequest $request): HttpResponse
@@ -25,8 +29,8 @@ final class CurlTransport implements Transport
             CURLOPT_URL => $request->url,
             CURLOPT_CUSTOMREQUEST => $request->method,
             CURLOPT_HTTPHEADER => $this->headerLines($request),
-            CURLOPT_TIMEOUT => $this->timeoutSeconds,
-            CURLOPT_CONNECTTIMEOUT => $this->connectTimeoutSeconds,
+            CURLOPT_TIMEOUT => $request->timeout ?? $this->timeoutSeconds,
+            CURLOPT_CONNECTTIMEOUT => $request->connectTimeout ?? $this->connectTimeoutSeconds,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -102,6 +106,12 @@ final class CurlTransport implements Transport
             $lines[] = $name . ': ' . str_replace(["\r", "\n"], '', $value);
         }
 
+        $names = array_map('strtolower', array_keys($request->headers));
+
+        if ($this->userAgent !== '' && !in_array('user-agent', $names, true)) {
+            $lines[] = 'User-Agent: ' . str_replace(["\r", "\n"], '', $this->userAgent);
+        }
+
         $hasBody = $request->body !== null || $request->bodyFile !== null;
 
         if (!$hasBody && !in_array($request->method, ['GET', 'HEAD'], true)) {
@@ -109,7 +119,7 @@ final class CurlTransport implements Transport
         }
 
         // Sem isto o curl manda x-www-form-urlencoded e o servidor pode tratar o corpo como formulario.
-        if ($hasBody && !in_array('content-type', array_map('strtolower', array_keys($request->headers)), true)) {
+        if ($hasBody && !in_array('content-type', $names, true)) {
             $lines[] = 'Content-Type: application/octet-stream';
         }
 
