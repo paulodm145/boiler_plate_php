@@ -325,6 +325,7 @@ function testRedisConnection(bool $flush = true): App\Redis\RedisConnection
 require_once __DIR__ . '/tests/support/mysql_to_pgsql.php';
 require_once __DIR__ . '/tests/config_test.php';
 require_once __DIR__ . '/tests/env_usage_test.php';
+require_once __DIR__ . '/tests/http_usage_test.php';
 require_once __DIR__ . '/tests/container_test.php';
 require_once __DIR__ . '/tests/contracts/lock_provider_contract.php';
 require_once __DIR__ . '/tests/lock_test.php';

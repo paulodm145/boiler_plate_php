@@ -1,6 +1,6 @@
 # Estudo: DataGrid e gerador de formulários para CRUD
 
-Status: **estudo, aguardando aprovação** (nada implementado). Data: 2026-12-03.
+Status: **aprovado em 2026-12-04** com as recomendações da seção 7 e com o cliente HTTP da seção 10. Data do estudo: 2026-12-03.
 
 ## 1. Objetivo
 
@@ -220,25 +220,44 @@ final class AdminClientController extends CrudController
 - **Rotas:** `$router->crud('/admin/clients', AdminClientController::class, [RequireAuth::class])` registra as seis rotas com `VerifyCsrfToken` nos POST.
 - Quem precisar de algo diferente sobrescreve um método ou não usa a base.
 
-## 7. Decisões que dependem de você
+## 7. Decisões (aprovadas em 2026-12-04)
 
-1. **Estados e cidades:** tabelas `states`/`cities` do IBGE no core do boilerplate, preenchidas por migration (cerca de 5.600 linhas, sem API externa)? Ou só o mecanismo do combo, e cada projeto traz seus dados?
-2. **Fonte do CEP:** proxy no servidor (ViaCEP com reserva na BrasilAPI e cache) ou o navegador chamando a ViaCEP direto (mais simples, mas sem cache e com o CEP indo do navegador para terceiros)?
-3. **Validação a partir do formulário:** a definição gera regras e conversão, e o `FormRequest` só acrescenta o que for específico? Ou o `FormRequest` continua escrito à mão, separado?
-4. **Exemplo de referência:** migrar a tela de usuários para as ferramentas novas (prova que funcionam num caso real, inclusive senha com confirmação)? Ou criar um CRUD de exemplo, como "Clientes", no design system?
-5. **`CrudController` + `$router->crud()`** (seção 6): entra junto ou fica para uma segunda fase?
+1. **Estados e cidades:** tabelas `states`/`cities` do IBGE no core do boilerplate, preenchidas por migration, sem API externa.
+2. **Fonte do CEP:** proxy no servidor (ViaCEP com reserva na BrasilAPI e cache), feito sobre o cliente HTTP da seção 10.
+3. **Validação a partir do formulário:** a definição gera regras e conversão; o `FormRequest` só acrescenta o que for específico.
+4. **Exemplo de referência:** o CRUD de clientes (branch `teste/crud-clientes`) é refeito com as ferramentas novas.
+5. **`CrudController` + `$router->crud()`:** entram, na última fase.
 
 ## 8. Chamadas que fiz (corrija se discordar)
 
 - Namespaces `App\Crud\Grid\*`, `App\Crud\Form\*` e `App\Crud\Lookup\*`; views em `app/Views/crud/`; JS em `public/assets/js/app/dependent-select.js` e `cep-lookup.js`; guia em `docs/crud.md`; nova seção no `/admin/design-system`.
-- Um **ADR 0002** antes do código, porque a regra "CRUD básico usa Grid e FormSchema" restringe código futuro (`CLAUDE.md`, "Architecture decision records").
+- Um **ADR 0004** antes do código (o 0002 virou o de armazenamento e o 0003 é o do cliente HTTP), porque a regra "CRUD básico usa Grid e FormSchema" restringe código futuro (`CLAUDE.md`, "Architecture decision records").
 - Testes só do que é lógica nova: geração de regras e conversão, mapa de ordenação e allowlist de filtros, endpoint de lookup (allowlist e formato), proxy de CEP com transporte falso (sem rede), escape das células e da exportação. Os helpers simples continuam sem teste.
 
 ## 9. Fases sugeridas
 
-1. ADR 0002 + Grid (colunas, ordenação, busca, filtros, ações, partial e exportação).
+0. Cliente HTTP (seção 10) + ADR 0003.
+1. ADR 0004 + Grid (colunas, ordenação, busca, filtros, ações, partial e exportação).
 2. FormSchema (campos, layout, regras e conversão geradas, `crud/form.php`).
 3. Lookups: endpoint, combo dependente, estados/cidades e CEP com proxy.
 4. `CrudController` + `$router->crud()` + exemplo de referência + `docs/crud.md` + seção no design system.
 
 Cada fase é um PR, com a suíte nos dois bancos e o exemplo funcionando em `curl` e no navegador.
+
+## 10. Cliente HTTP (fase 0, pedido em 2026-12-04)
+
+Toda requisição HTTP de saída passa a usar uma ferramenta só, que esconde o `curl` nativo. A base já existe desde o armazenamento em nuvem (`App\Http\Client`: `HttpClient` com nova tentativa, `CurlTransport`, `FakeTransport`), mas é de baixo nível: quem chama monta um `HttpRequest` à mão. A fase 0 acrescenta:
+
+- **Fachada `Http` com construtor fluente** (`PendingRequest`, imutável), no estilo do Laravel:
+
+  ```php
+  $response = Http::timeout(3)->acceptJson()->get('https://viacep.com.br/ws/' . $cep . '/json/');
+  $response = Http::baseUrl('https://api.exemplo.com')->withToken($token)->post('/v1/pedidos', ['total' => 1000]);   // corpo JSON
+  Http::asForm()->post($url, ['grant_type' => 'refresh_token']);                                                      // x-www-form-urlencoded
+  $response->successful(); $response->json('data.0.name'); $response->throw();                                       // HttpResponseException em 4xx/5xx
+  ```
+
+- **Configuração** em `config/http.php` (`HTTP_TIMEOUT`, `HTTP_CONNECT_TIMEOUT`, `HTTP_RETRIES`, `HTTP_USER_AGENT`), com timeout por requisição.
+- **Um transporte por processo:** `HttpClient` sem transporte explícito usa o da fachada, então `Http::fake()` intercepta também S3, Google Drive e o proxy de CEP. `Http::fake()` aceita fila de respostas, callable ou mapa `padrão de URL => resposta`, e o fake ganha `assertSent()`, `assertSentCount()` e `assertNothingSent()`.
+- **Regra imutável (ADR 0003):** fora de `CurlTransport`, nenhum `curl_*`, `fsockopen`, `stream_socket_client` ou `file_get_contents`/`fopen` com URL `http(s)` em `app/`, `config/`, `public/`, `routes.php`, `schedule.php` e `scripts/*.php`. Um teste da suíte falha se aparecer. `allow_url_fopen = Off` no PHP do Docker, como reforço.
+- TLS sempre verificado (sem opção de desligar), timeout sempre, sem seguir redirect, log sem query string, cabeçalhos ou corpo.
