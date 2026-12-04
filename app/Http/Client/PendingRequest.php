@@ -32,10 +32,17 @@ final class PendingRequest
         return $this->with('baseUrl', rtrim($url, '/'));
     }
 
-    /** @param array<string, string> $headers */
+    /** Nome sem diferenca de maiusculas: o novo substitui o antigo, sem duplicar. @param array<string, string> $headers */
     public function withHeaders(array $headers): self
     {
-        return $this->with('headers', $headers + $this->headers);
+        $merged = $this->headers;
+
+        foreach ($headers as $name => $value) {
+            $merged = array_filter($merged, static fn (string $old) => strcasecmp($old, $name) !== 0, ARRAY_FILTER_USE_KEY);
+            $merged[$name] = $value;
+        }
+
+        return $this->with('headers', $merged);
     }
 
     public function withToken(string $token, string $type = 'Bearer'): self
@@ -135,12 +142,11 @@ final class PendingRequest
         $body = $this->rawBody;
 
         if ($body === null && $data !== []) {
-            if ($this->format === 'form') {
-                $body = http_build_query($data, '', '&', PHP_QUERY_RFC3986);
-                $headers += ['Content-Type' => 'application/x-www-form-urlencoded'];
-            } else {
-                $body = Json::encode($data);
-                $headers += ['Content-Type' => 'application/json'];
+            $form = $this->format === 'form';
+            $body = $form ? http_build_query($data, '', '&', PHP_QUERY_RFC3986) : Json::encode($data);
+
+            if (!in_array('content-type', array_map('strtolower', array_keys($headers)), true)) {
+                $headers['Content-Type'] = $form ? 'application/x-www-form-urlencoded' : 'application/json';
             }
         }
 

@@ -128,3 +128,14 @@ it('throw lanca HttpResponseException em 4xx/5xx e devolve a resposta em 2xx', f
         assertSame('Resposta HTTP 404.', $exception->getMessage());
     }
 });
+
+it('cabecalho com outra caixa nao duplica: o mais novo vence e o Content-Type do usuario fica', function (): void {
+    $request = httpFacadeSent(fn () => Http::withHeaders(['content-type' => 'application/vnd.api+json', 'authorization' => 'velho'])
+        ->withToken('novo')
+        ->post('https://a.test/x', ['a' => 1]));
+
+    $names = array_map('strtolower', array_keys($request->headers));
+    assertSame(count($names), count(array_unique($names)));
+    assertSame('Bearer novo', $request->headers['Authorization']);
+    assertSame('application/vnd.api+json', $request->headers['content-type']);
+});
