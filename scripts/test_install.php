@@ -366,6 +366,7 @@ require_once __DIR__ . '/tests/password_reset_service_test.php';
 require_once __DIR__ . '/tests/settings_service_test.php';
 require_once __DIR__ . '/tests/uploaded_files_test.php';
 require_once __DIR__ . '/tests/http_client_test.php';
+require_once __DIR__ . '/tests/http_facade_test.php';
 require_once __DIR__ . '/tests/contracts/disk_contract.php';
 require_once __DIR__ . '/tests/storage_manager_test.php';
 require_once __DIR__ . '/tests/s3_test.php';

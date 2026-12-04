@@ -14,6 +14,26 @@ use App\Helpers\Json;
  * Toda requisicao do processo passa por Http::transport() (CurlTransport com
  * config('http.*')); nos testes, Http::fake() troca esse transporte e
  * Http::reset() desfaz, num finally.
+ *
+ * @method static PendingRequest baseUrl(string $url)
+ * @method static PendingRequest withHeaders(array $headers)
+ * @method static PendingRequest withToken(string $token, string $type = 'Bearer')
+ * @method static PendingRequest withBasicAuth(string $user, string $password)
+ * @method static PendingRequest accept(string $contentType)
+ * @method static PendingRequest acceptJson()
+ * @method static PendingRequest asJson()
+ * @method static PendingRequest asForm()
+ * @method static PendingRequest withBody(string $content, string $contentType)
+ * @method static PendingRequest timeout(int $seconds)
+ * @method static PendingRequest connectTimeout(int $seconds)
+ * @method static PendingRequest retry(int $attempts)
+ * @method static HttpResponse get(string $url, array $query = [])
+ * @method static HttpResponse head(string $url, array $query = [])
+ * @method static HttpResponse post(string $url, array $data = [])
+ * @method static HttpResponse put(string $url, array $data = [])
+ * @method static HttpResponse patch(string $url, array $data = [])
+ * @method static HttpResponse delete(string $url, array $data = [])
+ * @method static HttpResponse send(string $method, string $url, array $data = [], array $query = [])
  */
 final class Http
 {
@@ -21,6 +41,12 @@ final class Http
 
     private function __construct()
     {
+    }
+
+    /** @param list<mixed> $arguments */
+    public static function __callStatic(string $method, array $arguments): mixed
+    {
+        return (new PendingRequest())->{$method}(...$arguments);
     }
 
     public static function transport(): Transport
