@@ -155,7 +155,7 @@ Mailer::send((new InvoiceMail($invoice))->to($client['email'], $client['name']))
 
 **Never read the `.env` outside `config/`.** Each `config/<name>.php` returns an array and is the only place that calls `Env::get()`, converting to the right type there (`'debug' => Env::get('APP_DEBUG', 'false') === 'true'`). Everything else reads `config('app.url')` / `Config::get('mail.smtp.host', '')` (dot notation; the file is read once per process). `scripts/tests/env_usage_test.php` fails the suite if `Env::get`, `getenv` or `$_ENV[` shows up in `app/`, `public/` or `routes.php`. New setting: add the variable to `.env.example`, read it in the matching `config/*.php` (create one per area: `cache.php`, `queue.php`...), use `config()` in code. Tests change values with `Config::set('mail.transport', 'log')` and undo with `Config::reset('mail')` in a `finally` (never `putenv`). `Env::load()` resets the config cache, because `ErrorHandler` reads config before the `.env` is loaded.
 
-Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `redis.php` (`host`, `port`, `password`, `timeout`, `prefix`, `databases.{cache,queue,lock}`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`), `filesystems.php` (`default`, `staging`, `disks.*`).
+Files today: `app.php` (`name`, `env` normalized and defaulting to `production`, `debug` bool, `url` without trailing slash), `logging.php` (`level`, `retention_days`), `mail.php` (`transport`, `smtp.*` overrides), `database.php`, `cache.php` (`driver`, `prefix`), `queue.php` (`driver`, `retry_after`), `lock.php` (`driver`), `redis.php` (`host`, `port`, `password`, `timeout`, `prefix`, `databases.{cache,queue,lock}`), `jwt.php` (raw strings, validated by `App\Core\Jwt\JwtConfig::current()`), `filesystems.php` (`default`, `staging`, `disks.*`), `http.php` (`timeout`, `connect_timeout`, `attempts`, `user_agent`).
 
 **DI container (`App\Core\Container`)**, small and explicit:
 
@@ -372,10 +372,23 @@ Storage::disk($row['disk'])->delete($row['path']);
 - The type is **always** detected from the content (`finfo`, `App\Storage\MimeTypes`) against the caller's allowlist (`MimeTypes::IMAGES`, `DOCUMENTS`, `SPREADSHEETS`, or your own `mime => ext` map); the browser's `type` and the file name's extension are never trusted. Size is the real file size. The stored name is `<uuid>.<ext>` under `<folder>/<YYYY>/<MM>/`; the cleaned original name (`FileName::clean`) is only for display/download. `move_uploaded_file` guarantees the file came from this request's upload.
 - `async: true` (+ optional `then: ['job' => X::class, 'data' => [...]]`) writes to the staging disk (`filesystems.staging`, local) and queues `TransferFileJob` on the `files` queue; the row is born with the target disk and `pending => true`, and the `then` job marks it ready.
 - `FileResponse` is the **only** way a stored file reaches the browser: `nosniff`, CSP `sandbox`, RFC 6266 `Content-Disposition` (`ContentDisposition::header`), and `inline` only for raster images and PDF; SVG/HTML always download. Default is proxy; `redirect: true` sends a 302 to a 5-minute signed URL that forces the same headers (disks with `TemporaryUrls` only). Check permission before calling it.
-- Outgoing HTTP goes through `App\Http\Client\HttpClient` (curl, retry on 429/5xx/network with backoff, no query string or headers in logs); tests use `FakeTransport`. S3 is SigV4 by hand (`S3Signer`, checked against the AWS examples); Drive uses `GoogleAccessToken` (service account JWT RS256 or OAuth refresh token, cached in `Cache::`).
+- Outgoing HTTP goes through `App\Http\Client` (see "Outgoing HTTP"); S3 and Drive use its low-level `HttpClient` for file bodies and stream downloads. S3 is SigV4 by hand (`S3Signer`, checked against the AWS examples); Drive uses `GoogleAccessToken` (service account JWT RS256 or OAuth refresh token, cached in `Cache::`).
 - Validation side: `'contract' => 'required|file|mimes:pdf|max_size:5120'` (same `MimeTypes` map). Multiple files in one field: `UploadedFiles::fromField($_FILES['docs'])`.
 - `UploadService::removeStaleStaging(time() - 3600)` cleans interrupted uploads (cron). `scripts/storage-check.php` tests every configured disk; `scripts/storage-copy.php --from=local --to=s3` migrates files (rows untouched).
 - Tests swap a disk with `Storage::swap('s3', new LocalDisk(tempDir(), 's3'))` and undo with `Storage::reset()` in `finally`.
+
+## Outgoing HTTP
+
+Guide: **`docs/http.md`**. Rules: **`docs/adr/0003-requisicoes-http-de-saida.md`** (immutable: `curl_*`, `fsockopen`, `stream_socket_client` and `file_get_contents`/`fopen` on an `http(s)` URL only inside `App\Http\Client\CurlTransport` — `scripts/tests/http_usage_test.php` fails the suite otherwise; TLS always verified; always a timeout; no redirect following; logs without query string, headers or body; tests never hit the network).
+
+```php
+$response = Http::timeout(3)->acceptJson()->get('https://viacep.com.br/ws/' . $cep . '/json/');
+$order = Http::baseUrl('https://api.x.com/v1')->withToken($token)->post('/orders', ['total' => 1000])->throw()->json('data');
+```
+
+- `Http::` builds an immutable `PendingRequest` (`baseUrl`, `withHeaders`, `withToken`, `withBasicAuth`, `acceptJson`, `asForm`, `withBody`, `timeout`, `retry`; `get`/`post`/`put`/`patch`/`delete`). Array data goes as JSON unless `asForm()`. 4xx/5xx don't throw unless `->throw()`; a network failure throws `HttpException`. Retries only on idempotent methods (429/5xx/network).
+- Every request in the process goes through `Http::transport()`, so `Http::fake([...])` (queue, callable, or `'host/path/*' => Http::response([...], 200)` map) intercepts S3, Drive and any `HttpClient` too; `$fake->assertSent(fn (HttpRequest $r) => ...)`; `Http::reset()` in `finally`.
+- Low level (file body, download to stream): `(new HttpClient())->send(new HttpRequest('PUT', $url, $headers, bodyFile: $path))`.
 
 ## Export (CSV, PDF, Excel)
 

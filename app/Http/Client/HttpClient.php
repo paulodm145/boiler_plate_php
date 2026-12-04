@@ -10,7 +10,9 @@ use App\Core\Logger;
  * So repete requisicao repetivel (idempotente ou retryable: true) e que ainda
  * nao gravou bytes no sink (nem quando a conexao cai no meio do download). Devolve a ultima resposta (quem chama olha o
  * status); erro de rede na ultima tentativa vira HttpException. Log sem
- * query string e sem cabecalhos.
+ * query string e sem cabecalhos. Sem transporte explicito usa o do processo
+ * (Http::transport()), resolvido a cada envio: Http::fake() intercepta tambem
+ * um cliente criado antes do fake.
  */
 final class HttpClient
 {
@@ -20,7 +22,7 @@ final class HttpClient
     private $sleep;
 
     public function __construct(
-        private readonly Transport $transport = new CurlTransport(),
+        private readonly ?Transport $transport = null,
         private readonly int $attempts = 3,
         private readonly int $baseDelayMs = 200,
         ?callable $sleep = null
@@ -34,7 +36,7 @@ final class HttpClient
             $sinkStart = $request->sink !== null ? ftell($request->sink) : false;
 
             try {
-                $response = $this->transport->send($request);
+                $response = ($this->transport ?? Http::transport())->send($request);
             } catch (HttpException $failure) {
                 // A conexao caiu no meio de um download: repetir duplicaria bytes no stream.
                 $wroteToSink = $request->sink !== null && ftell($request->sink) !== $sinkStart;

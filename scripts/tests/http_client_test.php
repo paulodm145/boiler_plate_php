@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Client\CurlTransport;
 use App\Http\Client\FakeTransport;
+use App\Http\Client\Http;
 use App\Http\Client\HttpClient;
 use App\Http\Client\HttpException;
 use App\Http\Client\HttpRequest;
@@ -192,4 +193,63 @@ it('log de falha nao leva assinatura da query', function () use ($httpClientLogD
 
     assertContains('GET https://exemplo.test/x', $log);
     assertFalse(str_contains($log, 'segredo123') || str_contains($log, 'segredo456'));
+});
+
+it('Http::fake intercepta um HttpClient criado antes do fake', function (): void {
+    $client = new HttpClient(null, 1);
+
+    try {
+        Http::fake([Http::response('ok')]);
+        assertSame('ok', $client->send(new HttpRequest('GET', 'https://a.test/x'))->body);
+    } finally {
+        Http::reset();
+    }
+});
+
+it('fake com mapa escolhe a resposta pelo padrao da URL', function (): void {
+    try {
+        Http::fake([
+            'viacep.com.br/ws/*' => Http::response(['cep' => '29100-000']),
+            'https://brasilapi.com.br/*' => Http::response([], 404),
+        ]);
+        $client = new HttpClient(null, 1);
+
+        $viacep = $client->send(new HttpRequest('GET', 'https://viacep.com.br/ws/29100000/json/'));
+        assertSame('29100-000', $viacep->json()['cep']);
+        assertSame('application/json', $viacep->header('Content-Type'));
+        assertSame(404, $client->send(new HttpRequest('GET', 'https://brasilapi.com.br/api/cep/v2/1'))->status);
+        assertThrowsClass(RuntimeException::class, fn () => $client->send(new HttpRequest('GET', 'https://outro.test/')));
+    } finally {
+        Http::reset();
+    }
+});
+
+it('assertSent, assertSentCount e assertNothingSent', function (): void {
+    try {
+        $fake = Http::fake(fn (HttpRequest $request) => Http::response('ok'));
+        $fake->assertNothingSent();
+        (new HttpClient(null, 1))->send(new HttpRequest('GET', 'https://a.test/x'));
+
+        $fake->assertSent(fn (HttpRequest $request) => $request->method === 'GET');
+        $fake->assertSentCount(1);
+        assertThrowsClass(RuntimeException::class, fn () => $fake->assertSent(fn (HttpRequest $request) => $request->method === 'POST'));
+        assertThrowsClass(RuntimeException::class, fn () => $fake->assertSentCount(2));
+        assertThrowsClass(RuntimeException::class, fn () => $fake->assertNothingSent());
+    } finally {
+        Http::reset();
+    }
+});
+
+it('CurlTransport: User-Agent padrao e timeout da requisicao', function (): void {
+    if (!curlTestServerAvailable()) {
+        echo "    (pulado: servidor HTTP local de teste indisponivel)\n";
+
+        return;
+    }
+
+    $transport = new CurlTransport(60, 10, 'Teste/1.0');
+
+    assertSame('Teste/1.0', $transport->send(new HttpRequest('GET', curlTestServerUrl('/agent')))->body);
+    assertSame('Outro/2.0', $transport->send(new HttpRequest('GET', curlTestServerUrl('/agent'), ['User-Agent' => 'Outro/2.0']))->body);
+    assertThrowsClass(HttpException::class, fn () => $transport->send(new HttpRequest('GET', curlTestServerUrl('/slow'), timeout: 1)));
 });

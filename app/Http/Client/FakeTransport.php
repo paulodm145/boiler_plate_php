@@ -6,9 +6,11 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Transporte dos testes. Respostas em fila (HttpResponse, Throwable para lancar,
- * ou callable(HttpRequest): HttpResponse) ou um unico callable para todas.
- * Guarda as requisicoes em $requests.
+ * Transporte dos testes. Respostas em fila (lista de HttpResponse, Throwable
+ * para lancar, ou callable(HttpRequest): HttpResponse), um unico callable para
+ * todas, ou um mapa 'padrao de URL' => resposta ('*' casa qualquer trecho; o
+ * padrao e comparado com a URL inteira e com ela sem o esquema). Guarda as
+ * requisicoes em $requests.
  */
 final class FakeTransport implements Transport
 {
@@ -16,19 +18,22 @@ final class FakeTransport implements Transport
     public array $requests = [];
 
     /** @var list<HttpResponse|Throwable|callable> */
-    private array $queue;
+    private array $queue = [];
+
+    /** @var array<string, HttpResponse|Throwable|callable> */
+    private array $routes = [];
 
     /** @var callable|null */
-    private $handler;
+    private $handler = null;
 
-    /** @param list<HttpResponse|Throwable|callable>|callable $responses */
+    /** @param list<HttpResponse|Throwable|callable>|array<string, HttpResponse|Throwable|callable>|callable $responses */
     public function __construct(array|callable $responses = [])
     {
         if (is_callable($responses)) {
             $this->handler = $responses;
-            $this->queue = [];
+        } elseif ($responses !== [] && !array_is_list($responses)) {
+            $this->routes = $responses;
         } else {
-            $this->handler = null;
             $this->queue = $responses;
         }
     }
@@ -36,7 +41,7 @@ final class FakeTransport implements Transport
     public function send(HttpRequest $request): HttpResponse
     {
         $this->requests[] = $request;
-        $next = $this->handler ?? array_shift($this->queue);
+        $next = $this->handler ?? ($this->routes !== [] ? $this->route($request->url) : array_shift($this->queue));
 
         if ($next === null) {
             throw new RuntimeException('FakeTransport sem resposta para ' . $request->describe());
@@ -47,5 +52,49 @@ final class FakeTransport implements Transport
         }
 
         return $next instanceof HttpResponse ? $next : $next($request);
+    }
+
+    /** @param callable(HttpRequest): bool $matches */
+    public function assertSent(callable $matches): void
+    {
+        foreach ($this->requests as $request) {
+            if ($matches($request)) {
+                return;
+            }
+        }
+
+        throw new RuntimeException('Nenhuma requisicao enviada casou com o esperado. Enviadas: ' . $this->sentList());
+    }
+
+    public function assertSentCount(int $count): void
+    {
+        if (count($this->requests) !== $count) {
+            throw new RuntimeException(sprintf('Esperava %d requisicoes, foram %d: %s', $count, count($this->requests), $this->sentList()));
+        }
+    }
+
+    public function assertNothingSent(): void
+    {
+        $this->assertSentCount(0);
+    }
+
+    private function route(string $url): HttpResponse|Throwable|callable|null
+    {
+        $withoutScheme = (string) preg_replace('#^https?://#i', '', $url);
+
+        foreach ($this->routes as $pattern => $response) {
+            $regex = '#^' . str_replace('\*', '.*', preg_quote($pattern, '#')) . '$#i';
+
+            if (preg_match($regex, $url) === 1 || preg_match($regex, $withoutScheme) === 1) {
+                return $response;
+            }
+        }
+
+        return null;
+    }
+
+    private function sentList(): string
+    {
+        return $this->requests === [] ? '(nenhuma)' : implode(', ', array_map(static fn (HttpRequest $r) => $r->describe(), $this->requests));
     }
 }

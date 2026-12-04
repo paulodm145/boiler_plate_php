@@ -8,6 +8,11 @@ if ($path === '/echo') {
     echo strlen((string) file_get_contents('php://input'));
 } elseif ($path === '/content-type') {
     echo ($_SERVER['CONTENT_TYPE'] ?? '') . '|' . strlen((string) file_get_contents('php://input'));
+} elseif ($path === '/agent') {
+    echo $_SERVER['HTTP_USER_AGENT'] ?? '';
+} elseif ($path === '/slow') {
+    sleep(3);
+    echo 'tarde';
 } elseif ($path === '/bytes') {
     header('Content-Length: 5');
     echo $_SERVER['REQUEST_METHOD'] === 'HEAD' ? '' : '12345';

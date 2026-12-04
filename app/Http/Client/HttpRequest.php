@@ -9,6 +9,7 @@ use InvalidArgumentException;
  * ($bodyFile, enviado sem carregar na memoria), nunca os dois. $sink recebe o
  * corpo de uma resposta 2xx (download direto para arquivo); erro fica em
  * HttpResponse::$body. Sem $retryable, so metodos idempotentes repetem.
+ * $timeout/$connectTimeout (segundos) vencem os padroes do transporte.
  */
 final readonly class HttpRequest
 {
@@ -28,7 +29,9 @@ final readonly class HttpRequest
         public ?string $body = null,
         public ?string $bodyFile = null,
         public mixed $sink = null,
-        ?bool $retryable = null
+        ?bool $retryable = null,
+        public ?int $timeout = null,
+        public ?int $connectTimeout = null
     ) {
         $this->method = strtoupper($method);
 
