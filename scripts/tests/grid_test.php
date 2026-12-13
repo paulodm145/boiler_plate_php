@@ -188,3 +188,32 @@ it('dateRange inclui o dia final inteiro (banco)', function (): void {
     assertSame(3, $grid->apply(GridProbe::on($db), $grid->listQuery(['created_at_from' => '02/11/2026', 'created_at_to' => '04/11/2026']))->count());
     assertSame(2, $grid->apply(GridProbe::on($db), $grid->listQuery(['created_at_to' => '02/11/2026']))->count());
 });
+
+it('exportacao usa as colunas formatadas e protege formula', function (): void {
+    $rows = [['id' => 9, 'uuid' => 'u1', 'name' => '=HYPERLINK("x")', 'status' => 'active', 'active' => 1, 'credit' => 123456, 'created_at' => '2026-11-02 10:00:00']];
+    $csv = \App\Crud\Grid\GridExport::build(probeGrid(), 'csv', $rows)->toString();
+    assertContains('Nome', $csv);
+    assertContains("'=HYPERLINK", $csv);
+    assertContains('R$ 1.234,56', $csv);
+    assertContains('Ativo', $csv);
+    assertContains('02/11/2026', $csv);
+    assertFalse(str_contains($csv, 'u1'), 'so as colunas declaradas vao para o arquivo');
+    assertTrue(\App\Crud\Grid\GridExport::build(probeGrid(), 'xlsx', $rows) instanceof \App\Helpers\Export\XlsxExport);
+    assertTrue(str_starts_with(\App\Crud\Grid\GridExport::build(probeGrid(), 'pdf', $rows)->toString(), '%PDF'));
+    assertThrowsClass(InvalidArgumentException::class, fn () => \App\Crud\Grid\GridExport::build(probeGrid(), 'exe', $rows));
+});
+
+it('exportacao xlsx leva dinheiro em reais e data como data', function (): void {
+    $rows = [['name' => 'Ana', 'status' => 'active', 'active' => 1, 'credit' => 123456, 'created_at' => '2026-11-02']];
+    $xlsx = \App\Crud\Grid\GridExport::xlsxRows(probeGrid(), $rows);
+    assertSame([['Ana', 'Ativo', 'Sim', 1234.56, '2026-11-02']], $xlsx);
+    assertSame([3 => 'money', 4 => 'date'], \App\Crud\Grid\GridExport::xlsxTypes(probeGrid()));
+});
+
+it('GridResponse escolhe export, partial ou page', function (): void {
+    $grid = probeGrid();
+    assertSame('export', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery(['export' => 'csv', 'partial' => '1'])));
+    assertSame('partial', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery(['partial' => '1'])));
+    assertSame('page', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery(['export' => 'exe'])));
+    assertSame('page', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery([])));
+});
