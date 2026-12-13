@@ -2,6 +2,9 @@
 
 namespace App\Services\User;
 
+use App\Crud\Grid\Action;
+use App\Crud\Grid\Column;
+use App\Crud\Grid\Grid;
 use App\Database\Page;
 use App\Http\ListQuery;
 use App\Repositories\UserRepository;
@@ -22,9 +25,28 @@ final class UserService
         $this->users = $users ?? new UserRepository();
     }
 
-    public function list(ListQuery $list): Page
+    /** Listagem do admin (/admin/users), desenhada pelas views crud/ (ADR 0004). */
+    public function grid(): Grid
     {
-        return $this->users->paginate($list);
+        return Grid::make('/admin/users')
+            ->title('Usuários')
+            ->createLink('/admin/users/create', 'Novo usuário')
+            ->columns(
+                Column::text('name', 'Nome')->sortable(),
+                Column::text('email', 'E-mail')->sortable(),
+                Column::date('created_at', 'Criado em')->sortable(),
+            )
+            ->search('name', 'email')
+            ->actions(Action::edit('/admin/users/{uuid}/edit'))
+            ->defaultSort('name')
+            ->emptyMessage('Nenhum usuário encontrado.')
+            ->exportable('usuarios');
+    }
+
+    /** Sem $grid: busca por nome ou e-mail com UserRepository::SORTABLE (API v1). */
+    public function list(ListQuery $list, ?Grid $grid = null): Page
+    {
+        return $this->users->paginate($list, $grid);
     }
 
     /** Usuario pelo uuid publico, sem id interno nem hash. */

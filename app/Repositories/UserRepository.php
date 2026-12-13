@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Crud\Grid\Grid;
 use App\Database\Page;
 use App\Http\ListQuery;
 use App\Models\User;
@@ -34,11 +35,13 @@ class UserRepository extends Repository
     }
 
     /** Listagem do admin: busca por nome ou e-mail, sem id interno nem hash. */
-    public function paginate(ListQuery $list): Page
+    public function paginate(ListQuery $list, ?Grid $grid = null): Page
     {
         $query = $this->query()->select('uuid', 'name', 'email', 'created_at');
 
-        if ($list->search() !== '') {
+        if ($grid !== null) {
+            $grid->apply($query, $list);
+        } elseif ($list->search() !== '') {
             // Um placeholder por ocorrencia: com prepares nativos o mesmo nome nao pode repetir.
             $like = $this->database->dialect()->like();
             $query->whereRaw(
