@@ -6,12 +6,11 @@ use App\Core\Auth;
 use App\Core\ErrorPage;
 use App\Core\InstallState;
 use App\Core\View;
+use App\Crud\Grid\GridResponse;
 use App\Http\Flash;
-use App\Http\ListQuery;
 use App\Http\Redirect;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
-use App\Repositories\UserRepository;
 use App\Services\User\UserService;
 use App\Validation\ValidationException;
 
@@ -32,16 +31,10 @@ class AdminUserController
 
     public function index(): void
     {
-        $list = ListQuery::fromRequest(UserRepository::SORTABLE, 'name');
-        $data = ['page' => $this->users->list($list), 'list' => $list];
+        $grid = $this->users->grid();
+        $list = $grid->listQuery();
 
-        if ($list->isPartial()) {
-            View::render('admin/partials/users-table', $data);
-
-            return;
-        }
-
-        View::render('admin/users', $data + $this->shell('Usuários | Admin'));
+        GridResponse::send($grid, $list, $this->users->list($list, $grid), $this->shell('Usuários | Admin'));
     }
 
     public function create(): void

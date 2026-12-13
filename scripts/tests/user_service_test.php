@@ -126,3 +126,20 @@ it('list busca por nome ou e-mail e ordena', function (): void {
     assertFalse(array_key_exists('password', $byName->items[0]));
     assertFalse(array_key_exists('id', $byName->items[0]));
 });
+
+it('grid da tela de usuarios busca por nome ou e-mail, ordena e nao expoe id nem senha', function (): void {
+    $service = userService(usersTable());
+    seedUser($service, 'Ana', 'ana@exemplo.com');
+    seedUser($service, 'Bia', 'bia@outro.com');
+    seedUser($service, 'Caio', 'caio@exemplo.com');
+    $grid = $service->grid();
+
+    assertSame(['name' => 'name', 'email' => 'email', 'created_at' => 'created_at'], $grid->sortable());
+    $page = $service->list($grid->listQuery(['q' => 'EXEMPLO', 'sort' => 'email', 'dir' => 'desc']), $grid);
+    assertSame(2, $page->total);
+    assertSame('caio@exemplo.com', $page->items[0]['email']);
+    assertFalse(array_key_exists('password', $page->items[0]));
+    assertFalse(array_key_exists('id', $page->items[0]));
+    assertSame('/admin/users/' . $page->items[0]['uuid'] . '/edit', $grid->actionList()[0]->url($page->items[0]));
+    assertSame('usuarios', $grid->fileName());
+});
