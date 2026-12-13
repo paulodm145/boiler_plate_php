@@ -113,6 +113,33 @@ class QueryBuilder
         return $this;
     }
 
+    /**
+     * (a LIKE :x OR b LIKE :y ...) com o mesmo valor, um placeholder por coluna e
+     * o LIKE do dialect (ILIKE no PostgreSQL). Busca de listagem:
+     *
+     *     ->whereLikeAny(['name', 'email'], '%' . $term . '%')
+     */
+    public function whereLikeAny(array $columns, string $value): self
+    {
+        if ($columns === []) {
+            return $this;
+        }
+
+        $prefix = $this->nextParam();
+        $like = $this->connection()->dialect()->like();
+        $parts = [];
+
+        foreach (array_values($columns) as $index => $column) {
+            $name = $prefix . '_' . $index;
+            $parts[] = $column . ' ' . $like . ' :' . $name;
+            $this->bindings[$name] = $value;
+        }
+
+        $this->wheres[] = '(' . implode(' OR ', $parts) . ')';
+
+        return $this;
+    }
+
     public function whereIn(string $column, array $values): self
     {
         if (empty($values)) {

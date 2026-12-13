@@ -392,6 +392,7 @@ require_once __DIR__ . '/tests/database_transaction_test.php';
 require_once __DIR__ . '/tests/validator_test.php';
 require_once __DIR__ . '/tests/form_request_test.php';
 require_once __DIR__ . '/tests/pagination_test.php';
+require_once __DIR__ . '/tests/grid_test.php';
 require_once __DIR__ . '/tests/user_service_test.php';
 require_once __DIR__ . '/tests/user_requests_test.php';
 require_once __DIR__ . '/tests/api_users_test.php';

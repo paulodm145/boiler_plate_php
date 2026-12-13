@@ -87,6 +87,18 @@ final class ListQuery
         return $this->direction;
     }
 
+    /** Valor bruto de um parametro da query string (filtros); null se ausente. Valide antes de usar. */
+    public function param(string $name): mixed
+    {
+        return $this->query[$name] ?? null;
+    }
+
+    /** O mesmo pedido (busca, filtros, ordem) sem paginar: pagina 1 com ate $maxRows linhas. */
+    public function forExport(int $maxRows): self
+    {
+        return new self($this->sortable, 1, max(1, $maxRows), $this->sortKey, $this->direction, $this->search, false, $this->query);
+    }
+
     /** Pedido so do pedaco da tabela (live-grid.js). */
     public function isPartial(): bool
     {
