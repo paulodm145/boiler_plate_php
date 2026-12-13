@@ -26,8 +26,9 @@ final class Paginator
         $page = min($list->page(), Page::pagesFor($total, $list->perPage()));
         $offset = ($page - 1) * $list->perPage();
 
+        $orderBy = $list->orderBy($tieBreaker);
         $items = $total === 0 ? [] : $db->fetchAll(
-            $selectSql . ' ORDER BY ' . $list->orderBy($tieBreaker) . ' LIMIT ' . $list->perPage() . ' OFFSET ' . $offset,
+            $selectSql . ($orderBy === '' ? '' : ' ORDER BY ' . $orderBy) . ' LIMIT ' . $list->perPage() . ' OFFSET ' . $offset,
             $params
         );
 

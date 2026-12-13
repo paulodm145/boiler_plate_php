@@ -45,9 +45,9 @@ $gridPath = $grid->basePath();
     <?php if ($grid->fileName() !== null): ?>
         <p class="small text-secondary mb-2">
             Exportar:
-            <a href="<?= e($list->url(['export' => 'csv', 'page' => null], $gridPath)) ?>">CSV</a> ·
-            <a href="<?= e($list->url(['export' => 'xlsx', 'page' => null], $gridPath)) ?>">Excel</a> ·
-            <a href="<?= e($list->url(['export' => 'pdf', 'page' => null], $gridPath)) ?>">PDF</a>
+            <a href="<?= e($list->url(['export' => 'csv', 'page' => null], $gridPath)) ?>" data-grid-export>CSV</a> ·
+            <a href="<?= e($list->url(['export' => 'xlsx', 'page' => null], $gridPath)) ?>" data-grid-export>Excel</a> ·
+            <a href="<?= e($list->url(['export' => 'pdf', 'page' => null], $gridPath)) ?>" data-grid-export>PDF</a>
         </p>
     <?php endif; ?>
     <div data-grid-results>

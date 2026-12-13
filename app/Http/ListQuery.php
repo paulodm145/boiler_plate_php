@@ -105,9 +105,13 @@ final class ListQuery
         return $this->partial;
     }
 
-    /** "u.name DESC" (+ ", desempate"), so com expressoes do mapa $sortable. */
+    /** "u.name DESC" (+ ", desempate"), so com expressoes do mapa $sortable; sem coluna ordenavel, so o desempate. */
     public function orderBy(string $tieBreaker = ''): string
     {
+        if ($this->sortKey === '') {
+            return $tieBreaker;
+        }
+
         $sql = ($this->sortable[$this->sortKey] ?? $this->sortKey) . ' ' . strtoupper($this->direction);
 
         return $tieBreaker === '' ? $sql : $sql . ', ' . $tieBreaker;

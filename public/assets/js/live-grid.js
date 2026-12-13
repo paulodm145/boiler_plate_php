@@ -174,7 +174,14 @@
         }
         var params = new URLSearchParams(window.location.search);
         ['page', 'per_page', 'partial'].forEach(function (key) { params.delete(key); });
-        var base = link.getAttribute('href').split('?')[0];
+        var parts = link.getAttribute('href').split('?');
+        var base = parts[0];
+        // O que o proprio link fixa (ex.: export=csv) vale sobre a URL atual.
+        new URLSearchParams(parts[1] || '').forEach(function (value, key) {
+            if (key === 'export') {
+                params.set(key, value);
+            }
+        });
         var query = params.toString();
         link.setAttribute('href', base + (query ? '?' + query : ''));
     });

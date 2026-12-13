@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Crud\Grid\Action;
 use App\Crud\Grid\Column;
+use App\Crud\Grid\Grid;
 use App\Helpers\Lgpd;
 use App\Helpers\Mask;
 
@@ -253,4 +254,25 @@ it('grid desenha busca, filtros com valor atual e links de exportacao', function
     assertContains('value="02/11/2026"', $html);
     assertContains('export=xlsx', $html);
     assertContains('data-grid-results', $html);
+});
+
+it('links de exportacao sao marcados para o live-grid levar a busca atual', function (): void {
+    $grid = probeGrid();
+    $html = \App\Core\View::capture('crud/grid', ['grid' => $grid, 'list' => $grid->listQuery([]), 'page' => new \App\Database\Page([], 0, 1, 25)]);
+    assertSame(3, substr_count($html, 'data-grid-export'));
+});
+
+it('grid sem coluna ordenavel pagina sem quebrar o SQL (banco)', function (): void {
+    $db = gridProbeDb();
+    $grid = \App\Crud\Grid\Grid::make('/x')->columns(Column::text('name', 'Nome'))->search('name');
+    $list = $grid->listQuery(['q' => 'ana', 'sort' => 'name']);
+    $page = $grid->apply(GridProbe::on($db)->select('uuid', 'name'), $list)->paginate($list, 'id ASC');
+    assertSame(2, $page->total);
+    assertSame('Ana', $page->items[0]->toArray()['name']);
+    $sql = \App\Database\Paginator::sql($db, 'SELECT name FROM grid_probe', [], $list);
+    assertSame(6, $sql->total);
+});
+
+it('defaultSort fora das colunas ordenaveis e erro de quem montou', function (): void {
+    assertThrowsClass(InvalidArgumentException::class, fn () => Grid::make('/x')->columns(Column::text('n', 'N')->sortable())->defaultSort('bogus')->listQuery([]));
 });

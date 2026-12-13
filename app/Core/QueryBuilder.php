@@ -324,7 +324,7 @@ class QueryBuilder
         $total = $this->count();
         $page = min($list->page(), Page::pagesFor($total, $list->perPage()));
 
-        $this->orderByRaw = $list->orderBy($tieBreaker);
+        $this->orderByRaw = $list->orderBy($tieBreaker) ?: null;
         $this->limitValue = $list->perPage();
         $this->offsetValue = ($page - 1) * $list->perPage();
 

@@ -199,6 +199,10 @@ final class Grid
     {
         $sortable = $this->sortable();
         $default = $this->defaultSort ?? (string) array_key_first($sortable);
+
+        if ($default !== '' && !isset($sortable[$default])) {
+            throw new InvalidArgumentException("Grid->defaultSort('{$default}'): a coluna precisa ser ->sortable()");
+        }
         $list = ListQuery::fromRequest($sortable, $default, $this->defaultDir, 25, $query);
 
         return $this->exportFormat($list) !== null ? $list->forExport($this->maxExportRows) : $list;
