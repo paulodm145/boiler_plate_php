@@ -217,3 +217,40 @@ it('GridResponse escolhe export, partial ou page', function (): void {
     assertSame('page', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery(['export' => 'exe'])));
     assertSame('page', \App\Crud\Grid\GridResponse::mode($grid, $grid->listQuery([])));
 });
+
+it('grid-table escapa celulas, desenha acoes e nao leva id interno', function (): void {
+    $grid = probeGrid();
+    $page = new \App\Database\Page([['id' => 77, 'uuid' => 'u-1', 'name' => '<script>alert(1)</script>', 'status' => 'active', 'active' => 1, 'credit' => 0, 'created_at' => null]], 1, 1, 25);
+    $html = \App\Core\View::capture('crud/grid-table', ['grid' => $grid, 'list' => $grid->listQuery([]), 'page' => $page]);
+    assertContains('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+    assertFalse(str_contains($html, '<script>alert'));
+    assertContains('href="/admin/probe/u-1/edit"', $html);
+    assertContains('action="/admin/probe/u-1/delete"', $html);
+    assertContains('data-confirm-danger', $html);
+    assertContains('name="_csrf"', $html);
+    assertContains('badge text-bg-success', $html);
+    assertContains('aria-sort', $html);
+    assertFalse(str_contains($html, '/77/'));
+});
+
+it('grid-table sem linhas mostra a mensagem vazia', function (): void {
+    $grid = probeGrid()->emptyMessage('Nenhuma sonda.');
+    $html = \App\Core\View::capture('crud/grid-table', ['grid' => $grid, 'list' => $grid->listQuery([]), 'page' => new \App\Database\Page([], 0, 1, 25)]);
+    assertContains('colspan="6"', $html);
+    assertContains('Nenhuma sonda.', $html);
+});
+
+it('grid desenha busca, filtros com valor atual e links de exportacao', function (): void {
+    $grid = probeGrid();
+    $list = $grid->listQuery(['q' => '"><b>', 'status' => 'blocked', 'created_at_from' => '02/11/2026']);
+    $html = \App\Core\View::capture('crud/grid', ['grid' => $grid, 'list' => $list, 'page' => new \App\Database\Page([], 0, 1, 25)]);
+    assertContains('data-live-grid', $html);
+    assertContains('data-grid-filters', $html);
+    assertContains('value="&quot;&gt;&lt;b&gt;"', $html);
+    assertContains('<option value="blocked" selected>', $html);
+    assertContains('name="created_at_from"', $html);
+    assertContains('data-datepicker', $html);
+    assertContains('value="02/11/2026"', $html);
+    assertContains('export=xlsx', $html);
+    assertContains('data-grid-results', $html);
+});
